@@ -2710,7 +2710,10 @@ function koerperKasten() {
 // (Körperdaten und Einheiten der Woche). Die App holt die Datei beim Öffnen selbst.
 // Dafür braucht sie einen GitHub-Schlüssel, der NUR dieses Repo lesen darf. Er liegt nur
 // auf dem Handy (Schlüssel „github-schluessel“) und kommt bewusst nicht ins Backup.
-const AUTO_ADRESSE = "https://api.github.com/repos/vctwkb2zb8-debug/garmin-sync/contents/data/app.json";
+const AUTO_ORDNER = "https://api.github.com/repos/vctwkb2zb8-debug/garmin-sync/contents/data/";
+// app.json: Körperdaten und Sport (GitHub-Workflow, 3× täglich)
+// mail-morgen.json / mail-abend.json: Termine, Wetter, Geburtstage, Weckzeit (die Mail-Routinen)
+const AUTO_DATEIEN = ["app.json", "mail-morgen.json", "mail-abend.json"];
 const AUTO_PAUSE_MINUTEN = 15; // nicht bei jedem Öffnen neu fragen
 
 // Speichert die geholten Daten wie einen dritten Mail-Code (Art „auto“)
@@ -2725,17 +2728,11 @@ function uebernehmeAutoDaten(daten) {
   hakeEinheitenAb(daten.strava);
 }
 
-// Holt die Datei. Gibt true zurück, wenn neue Daten da sind; wirft einen Fehler mit
-// verständlichem Text, wenn etwas schiefgeht.
-async function holeAutoDaten(vonHand) {
-  const schluessel = laden("github-schluessel", "");
-  if (!schluessel) return false;
-  const zuletzt = laden("auto-geholt-um", 0);
-  if (!vonHand && Date.now() - zuletzt < AUTO_PAUSE_MINUTEN * 60 * 1000) return false;
-
+// Holt eine Datei aus dem Ordner data/. Gibt null zurück, wenn es sie (noch) nicht gibt.
+async function holeDatei(name, schluessel) {
   let antwort;
   try {
-    antwort = await fetch(AUTO_ADRESSE, {
+    antwort = await fetch(AUTO_ORDNER + name, {
       headers: { Authorization: "Bearer " + schluessel, Accept: "application/vnd.github.raw+json" },
       cache: "no-store"
     });
@@ -2743,12 +2740,39 @@ async function holeAutoDaten(vonHand) {
     throw new Error("Kein Netz. Die App zeigt die zuletzt geholten Werte.");
   }
   if (antwort.status === 401) throw new Error("Schlüssel ungültig oder abgelaufen. Bitte bei GitHub einen neuen erstellen.");
-  if (antwort.status === 403 || antwort.status === 404) throw new Error("Der Schlüssel darf garmin-sync nicht lesen. Beim Erstellen das Repo und „Contents: Read“ wählen.");
+  if (antwort.status === 403) throw new Error("Der Schlüssel darf garmin-sync nicht lesen. Beim Erstellen das Repo und „Contents: Read“ wählen.");
+  if (antwort.status === 404) return null;
   if (!antwort.ok) throw new Error("GitHub antwortet nicht richtig (" + antwort.status + "). Später nochmal.");
+  return antwort.json();
+}
 
-  const daten = await antwort.json();
-  if (daten.v !== 1 || daten.art !== "auto") throw new Error("Die Datei hat ein unbekanntes Format.");
-  uebernehmeAutoDaten(daten);
+// Ein Mail-Code aus dem Repo: nur übernehmen, wenn er neuer ist als der gespeicherte
+// (sonst würde z. B. die Weckzeit bei jedem Öffnen wieder zurückgesetzt).
+function uebernehmeMailDatei(daten) {
+  if (!daten || daten.v !== 1 || (daten.art !== "morgen" && daten.art !== "abend")) return false;
+  const bisher = laden("mail-daten", {})[daten.art];
+  if (bisher && bisher.erstellt >= daten.erstellt) return false;
+  uebernehmeAppCode(daten);
+  return true;
+}
+
+// Holt alle Dateien. Gibt true zurück, wenn neue Daten da sind; wirft einen Fehler mit
+// verständlichem Text, wenn etwas schiefgeht.
+async function holeAutoDaten(vonHand) {
+  const schluessel = laden("github-schluessel", "");
+  if (!schluessel) return false;
+  const zuletzt = laden("auto-geholt-um", 0);
+  if (!vonHand && Date.now() - zuletzt < AUTO_PAUSE_MINUTEN * 60 * 1000) return false;
+
+  // Alle drei gleichzeitig anfragen, dann der Reihe nach übernehmen
+  const [app, morgen, abend] = await Promise.all(AUTO_DATEIEN.map(function (name) {
+    return holeDatei(name, schluessel);
+  }));
+  if (!app) throw new Error("Der Schlüssel darf garmin-sync nicht lesen. Beim Erstellen das Repo und „Contents: Read“ wählen.");
+  if (app.v !== 1 || app.art !== "auto") throw new Error("Die Datei hat ein unbekanntes Format.");
+  uebernehmeAutoDaten(app);
+  uebernehmeMailDatei(morgen);
+  uebernehmeMailDatei(abend);
   speichern("auto-geholt-um", Date.now());
   return true;
 }
@@ -2762,13 +2786,22 @@ function ladeAutomatisch() {
         zeigeHabits();
         zeigeHeute();
       }
+      zeigeMailKnopf();
     })
     .catch(function (fehler) {
       speichern("auto-fehler", fehler.message);
+      zeigeMailKnopf(); // bei Problemen wieder von Hand einfügen können
     });
 }
 
+// Mit Schlüssel und ohne Fehler braucht es den Knopf „Aus Mail einfügen“ nicht mehr
+function zeigeMailKnopf() {
+  const automatisch = Boolean(laden("github-schluessel", "")) && !laden("auto-fehler", "");
+  document.getElementById("mailcode-knopf").classList.toggle("versteckt", automatisch);
+}
+
 function zeigeAutoStatus() {
+  zeigeMailKnopf();
   const meldung = document.getElementById("auto-meldung");
   const hatSchluessel = Boolean(laden("github-schluessel", ""));
   document.getElementById("auto-schluessel").placeholder = hatSchluessel ? "Schlüssel ist gespeichert" : "github_pat_…";
@@ -3095,7 +3128,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v14";
+const APP_VERSION = "v15";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
@@ -3192,6 +3225,7 @@ document.addEventListener("visibilitychange", function () {
 });
 
 // Beim Start einmal versuchen (ohne Schlüssel passiert nichts)
+zeigeMailKnopf();
 ladeAutomatisch();
 
 // Jeder Knopf in der Leiste ruft beim Antippen zeigeBereich auf
