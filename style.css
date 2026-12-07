@@ -1524,3 +1524,258 @@ nav button.aktiv {
 #auto-entfernen {
   --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
 }
+
+
+/* ===== Reiter „Body“ ===== */
+/* Farben je Kennzahl (geprüfte Datenfarben, je Modus eigene Stufe). Jede Kachel trägt
+   zusätzlich ihren Namen, die Farbe ist also nie die einzige Kennzeichnung. */
+:root {
+  --body-schlaf: #9887ef;
+  --body-hrv: #00a888;
+  --body-puls: #eb6263;
+  --body-battery: #0aac23;
+  --body-readiness: #338ced;
+  --body-stress: #e76624;
+  --body-schritte: #d28e05;
+  --body-vo2: #e24d8b;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --body-schlaf: #6a4ce2;
+    --body-hrv: #00b894;
+    --body-puls: #ec4647;
+    --body-battery: #008a17;
+    --body-readiness: #257de0;
+    --body-stress: #f47230;
+    --body-schritte: #f2a600;
+    --body-vo2: #ee7fac;
+  }
+}
+
+.body-karte {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.body-karte h3 {
+  margin: 0 0 10px;
+}
+
+.body-heute strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.body-heute ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  color: var(--text-leise);
+  font-size: 14px;
+}
+
+.body-heute li + li {
+  margin-top: 4px;
+}
+
+.body-zeitraum {
+  margin: 4px 0 12px;
+}
+
+/* Zwei Kacheln nebeneinander, wie in der Health-App */
+.body-raster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.body-kachel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 16px;
+  padding: 12px 12px 8px;
+  min-height: 118px;
+  color: var(--text);
+}
+
+.body-kachel.aktiv {
+  border-color: var(--kachel-farbe);
+}
+
+/* Name mit farbigem Punkt davor */
+.body-kachel-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-leise);
+}
+
+.body-kachel-name::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--kachel-farbe);
+}
+
+.body-kachel-wert {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.body-kachel-wert small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-leise);
+}
+
+.body-kachel-vergleich {
+  font-size: 12px;
+  color: var(--text-leise);
+  min-height: 15px;
+}
+
+.body-mini {
+  width: 100%;
+  height: 28px;
+  margin-top: auto;
+}
+
+.body-diagramm svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y; /* senkrecht scrollen geht weiter, waagerecht zeigt Werte */
+}
+
+.body-diagramm-wert {
+  font-size: 14px;
+  color: var(--text-leise);
+  min-height: 20px;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.body-gitter {
+  stroke: var(--rand);
+  stroke-width: 1;
+}
+
+.body-achse {
+  fill: var(--text-leise);
+  font-size: 10px;
+}
+
+.body-schnitt {
+  stroke: var(--text-leise);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.body-markierung {
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.body-punkt {
+  stroke: var(--flaeche);
+  stroke-width: 2;
+}
+
+/* Schlafphasen: ein Balken, Teile mit 2 px Abstand */
+.body-phasen {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.body-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-leise);
+}
+
+.body-legende i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.phase-tief { background: var(--body-schlaf); }
+.phase-rem { background: color-mix(in srgb, var(--body-schlaf) 60%, var(--flaeche)); }
+.phase-leicht { background: color-mix(in srgb, var(--body-schlaf) 30%, var(--flaeche)); }
+.phase-wach { background: var(--body-stress); }
+
+.body-zeile {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--rand);
+  font-size: 14px;
+}
+
+.body-zeile:first-of-type {
+  border-top: none;
+}
+
+.body-zeile span {
+  color: var(--text-leise);
+}
+
+.body-zeile strong {
+  font-weight: 500;
+  text-align: right;
+}
+
+.body-fuss {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+/* Kästen auf „Heute“, die man antippen kann (z. B. Body) */
+.heute-kasten.antippbar {
+  cursor: pointer;
+}
+
+/* Affirmationen im Tagebuch: aufklappbarer Kasten oben */
+#affirmationen {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+
+#affirmationen > summary {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+#affirmationen-status {
+  display: inline;
+  font-size: 14px;
+  font-weight: 400;
+}

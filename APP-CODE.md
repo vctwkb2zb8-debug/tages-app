@@ -58,6 +58,13 @@ Dasselbe JSON liegt im privaten Repo garmin-sync als `data/app.json`, mit `"art"
 
 Seit v15 legen die Mail-Routinen den kompletten Code (als JSON, nicht Base64) zusätzlich als `data/mail-morgen.json` bzw. `data/mail-abend.json` ab. Die App holt beide mit und übernimmt sie wie einen eingefügten Code, aber nur, wenn `erstellt` neuer ist als der gespeicherte Stand.
 
+### Zusätzliche Felder (seit v16)
+
+- Termine: `"knapp": true`, wenn bis zum nächsten Termin weniger als 15 Minuten bleiben.
+- Morgen-Code: `"wichtig": ["…"]`, bis zu 3 wichtigste Punkte des Tages.
+- Abend-Code: `"vorbereiten": ["…"]`, bis zu 3 Punkte für heute Abend; `antwortMails` zeigt die App auch abends.
+- `data/app.json`: `"verlauf"` = Tageswerte der letzten 60 Tage (`datum`, `schlaf_h`, `hrv_nacht_ms`, `ruhepuls`, `body_battery_max`, `readiness`, `stress_avg`, `schritte`, `vo2max`, `atmung_schlaf`, `spo2_schlaf` u. a., fehlende Werte fehlen), `"strava"` dort ab Montag der Vorwoche.
+
 ### Feld `koerper` (seit v13)
 
 ```json
