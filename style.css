@@ -1488,3 +1488,21 @@ nav button.aktiv {
 #app-aktualisieren {
   --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E");
 }
+
+
+/* ===== Startseite: Körperdaten, alle Werte aufklappbar ===== */
+.koerper-werte {
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.koerper-werte summary {
+  color: var(--text-leise);
+}
+
+.koerper-werte small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-blass);
+  font-size: 12px;
+}
