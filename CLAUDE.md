@@ -23,7 +23,9 @@ Eine persönliche Tages-App als **Progressive Web App (PWA)**:
 
 8. **Körperdaten** (Stand 07.12.2026, v13) – Kasten auf „Heute“ mit Ampel, Fazit und Hinweisen, darunter „Alle Werte“ aufklappbar (Schlaf, HRV, Ruhepuls, Body Battery, Readiness, Stress, Atmung/SpO2, Fitness, Belastung, Bewegung; Pfeile = Vergleich zum 7-Tage-Schnitt). Kommt als Feld `koerper` im Mail-Code (`APP-CODE.md`), ausgewertet vom privaten Repo garmin-sync; die App rechnet nichts selbst. Abschaltbar über `KAESTEN` (`koerper`).
 
-Die App selbst holt nichts aus dem Netz: Gmail, Kalender, Wetter und Strava liest nur die Mail-Routine; der Weg in die App ist das Kopieren des Codes (Variante A, gewählt am 16.10.2026). Eine automatische Variante (Routine legt Daten in ein privates Repo, App holt sie) wurde als „Variante B“ besprochen, aber nicht gebaut.
+Gmail, Kalender, Wetter und Strava liest nur die Mail-Routine; Termine & Co. kommen weiter per Kopieren des Codes in die App (Variante A, 16.10.2026).
+
+**Automatisch laden (Variante B, freigegeben von Lars am 07.12.2026, v14):** Der Workflow im privaten Repo garmin-sync schreibt mehrmals täglich `data/app.json` (gleiches Format wie der Mail-Code, `art: "auto"`, nur `koerper` und `strava`). Die App holt die Datei beim Öffnen über die GitHub-API (`AUTO_ADRESSE`, höchstens alle 15 min) mit einem **fine-grained** GitHub-Schlüssel, den Lars in den Einstellungen einfügt (nur `github_pat_…`, nur Repo garmin-sync, nur „Contents: Read“). Der Schlüssel liegt nur im localStorage (`github-schluessel`) und steht absichtlich **nicht** in `BACKUP_SCHLUESSEL`. Der Service Worker legt nur Dateien der eigenen Adresse ins Lager, nie GitHub-Antworten. Ohne Schlüssel holt die App nichts aus dem Netz.
 
 Die ToDos wurden am 16.10.2026 auf Lars' Wunsch entfernt (alte ToDo-Daten bleiben im Speicher unter `todos`, werden aber nicht mehr angezeigt).
 
@@ -31,7 +33,7 @@ Die ToDos wurden am 16.10.2026 auf Lars' Wunsch entfernt (alte ToDo-Daten bleibe
 
 **Backup** (Stand 07.12.2026, Einstellungen → „Daten sichern“): „Backup speichern“ legt alle Einträge als JSON-Datei auf dem Gerät ab (Teilen-Menü bzw. Download), „Backup einspielen“ ersetzt nach Rückfrage alle Einträge. Gesichert wird nur die feste Liste `BACKUP_SCHLUESSEL` in `app.js` (Mein Tag und Gym-App teilen sich den localStorage) – neue Speicher-Schlüssel dort ergänzen.
 
-Speicher-Schlüssel: `checkliste-punkte` (Liste der Habits, alter Name bewusst behalten), `habits-tage`, `happy`, `tagebuch`, `affirmationen-text`, `gym-plan`, `gym`, `einstellungen`, `wecker`, `mail-daten`.
+Speicher-Schlüssel: `checkliste-punkte` (Liste der Habits, alter Name bewusst behalten), `habits-tage`, `happy`, `tagebuch`, `affirmationen-text`, `gym-plan`, `gym`, `einstellungen`, `wecker`, `mail-daten` (Unterteile `morgen`, `abend`, `auto`), `github-schluessel` (nie ins Backup), `auto-geholt-um`, `auto-fehler`.
 
 ### Fertig ist Stufe 1, wenn …
 - alle vier Funktionen offline auf Lars' Handy laufen,
@@ -51,7 +53,7 @@ Lars lernt programmieren. Claude baut die App **mit** ihm, nicht **für** ihn.
 ## Technische Regeln
 - Dateien klein und übersichtlich halten (z. B. `index.html`, `style.css`, `app.js`, später `manifest.json`, `service-worker.js`).
 - Keine externen Bibliotheken, keine CDNs, keine Schriftarten aus dem Netz – alles muss offline laufen.
-- Datenschutz: Tagebuchdaten sind privat und **verlassen niemals das Gerät**. Kein Tracking, keine Analytics, keine `fetch`-Aufrufe an fremde Server.
+- Datenschutz: Tagebuchdaten sind privat und **verlassen niemals das Gerät**. Kein Tracking, keine Analytics, keine `fetch`-Aufrufe an fremde Server. Einzige Ausnahme: der Abruf von `data/app.json` aus dem privaten Repo garmin-sync (Variante B, siehe oben), nur mit Lars' eigenem Schlüssel.
 - Der Code ist **öffentlich** auf GitHub (https://github.com/vctwkb2zb8-debug/tages-app, live unter https://vctwkb2zb8-debug.github.io/tages-app/). Darum **niemals** persönliche Inhalte in den Code oder ins Repo: keine Affirmationen-Texte, kein Habit-Verlauf, keine Ratings, keine Testdaten aus Lars' echten Daten. Die Habit-Namen als Vorlage hat Lars ausdrücklich freigegeben.
 - Beim Testen im Browser-Pane immer zuerst prüfen, dass der Tab auf `http://localhost:8000` steht – nie Testdaten auf der Live-Adresse anlegen.
 - Commits als `343493141+vctwkb2zb8-debug@users.noreply.github.com` (private Mailadresse nicht veröffentlichen).

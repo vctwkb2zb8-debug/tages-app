@@ -251,6 +251,14 @@
     <input id="backup-datei" type="file" accept=".json,application/json" hidden>
     <p id="backup-meldung" class="hinweis"></p>
 
+    <!-- Automatisch laden: holt Körperdaten aus dem privaten Repo garmin-sync (Schlüssel bleibt auf dem Handy) -->
+    <h3>Automatisch laden</h3>
+    <p class="hinweis">Holt Körperdaten und Sport-Einheiten beim Öffnen selbst aus deinem privaten Repo garmin-sync. Dafür einen GitHub-Schlüssel einfügen, der nur dieses Repo lesen darf. Er bleibt auf dem Handy und kommt nicht ins Backup.</p>
+    <input id="auto-schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <button id="auto-speichern" class="nebenknopf">Speichern und jetzt laden</button>
+    <button id="auto-entfernen" class="nebenknopf versteckt">Schlüssel entfernen</button>
+    <p id="auto-meldung" class="hinweis"></p>
+
     <!-- App-Version und Knopf zum Aktualisieren (löscht nur die Programm-Kopie, nie deine Einträge) -->
     <h3>App</h3>
     <p id="app-version" class="hinweis"></p>
