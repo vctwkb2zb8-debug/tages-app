@@ -56,6 +56,8 @@ TAGESAPP1.eyJ2IjoxLCJhcnQiOiJtb3JnZW4i...
 
 Dasselbe JSON liegt im privaten Repo garmin-sync als `data/app.json`, mit `"art": "auto"` und nur den Feldern `v`, `art`, `erstellt`, `koerper`, `strava`. Die App holt es selbst (Einstellungen → Automatisch laden) und speichert es unter `mail-daten.auto`. Fehlt `koerper` (Uhr noch nicht synchronisiert), behält die App den letzten Wert.
 
+Seit v15 legen die Mail-Routinen den kompletten Code (als JSON, nicht Base64) zusätzlich als `data/mail-morgen.json` bzw. `data/mail-abend.json` ab. Die App holt beide mit und übernimmt sie wie einen eingefügten Code, aber nur, wenn `erstellt` neuer ist als der gespeicherte Stand.
+
 ### Feld `koerper` (seit v13)
 
 ```json
