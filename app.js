@@ -2070,6 +2070,7 @@ function gymSplit() {
 function zeigeEinstellungen() {
   const e = ladeEinstellungen();
   zeigeAppVersion();
+  zeigeAutoStatus();
 
   // Bereiche
   const reiterListe = document.getElementById("einstellungen-reiter");
@@ -2486,9 +2487,18 @@ function uebernehmeAppCode(daten) {
   mail[daten.art] = daten;
   speichern("mail-daten", mail);
 
-  // Strava: Habit für den Tag abhaken – aber nie etwas überschreiben, was du selbst eingetragen hast
+  hakeEinheitenAb(daten.strava);
+
+  // Abends bringt die Mail die passende Weckzeit für morgen mit
+  if (daten.art === "abend" && daten.wecker) {
+    speichern("wecker", daten.wecker);
+  }
+}
+
+// Strava/Garmin: Habit für den Tag abhaken – aber nie etwas überschreiben, was du selbst eingetragen hast
+function hakeEinheitenAb(einheiten) {
   const alleTage = laden("habits-tage", {});
-  for (const einheit of daten.strava || []) {
+  for (const einheit of einheiten || []) {
     const id = STRAVA_HABIT[einheit.typ];
     if (!id || einheit.datum > heute()) continue;
     alleTage[einheit.datum] = alleTage[einheit.datum] || {};
@@ -2497,17 +2507,12 @@ function uebernehmeAppCode(daten) {
     }
   }
   speichern("habits-tage", alleTage);
-
-  // Abends bringt die Mail die passende Weckzeit für morgen mit
-  if (daten.art === "abend" && daten.wecker) {
-    speichern("wecker", daten.wecker);
-  }
 }
 
 // Der neueste Code (morgens oder abends), z. B. für die Strava-Kilometer
 function neuesterAppCode() {
   const mail = laden("mail-daten", {});
-  const codes = [mail.morgen, mail.abend].filter(Boolean);
+  const codes = [mail.morgen, mail.abend, mail.auto].filter(Boolean);
   codes.sort(function (a, b) { return a.erstellt < b.erstellt ? 1 : -1; });
   return codes[0] || null;
 }
@@ -2600,11 +2605,11 @@ function verbinde(teile) {
   return teile.filter(Boolean).join(" · ");
 }
 
-// Der jüngste Körperdaten-Block aus Morgen- oder Abend-Code (morgens fehlt er oft,
+// Der jüngste Körperdaten-Block aus Morgen-, Abend-Code oder automatisch geholt (morgens fehlt er oft,
 // weil die Uhr noch nicht synchronisiert hat). Älter als gestern: nicht mehr zeigen.
 function neuesteKoerperdaten() {
   const mail = laden("mail-daten", {});
-  const bloecke = [mail.morgen, mail.abend]
+  const bloecke = [mail.morgen, mail.abend, mail.auto]
     .filter(function (code) { return code && code.koerper; })
     .map(function (code) { return { koerper: code.koerper, erstellt: code.erstellt }; });
   bloecke.sort(function (a, b) { return a.erstellt < b.erstellt ? 1 : -1; });
@@ -2699,6 +2704,123 @@ function koerperKasten() {
   kasten.append(mehr);
   return kasten;
 }
+
+// --- Automatisch laden (Variante B) ---
+// Der GitHub-Workflow im privaten Repo garmin-sync legt mehrmals am Tag data/app.json ab
+// (Körperdaten und Einheiten der Woche). Die App holt die Datei beim Öffnen selbst.
+// Dafür braucht sie einen GitHub-Schlüssel, der NUR dieses Repo lesen darf. Er liegt nur
+// auf dem Handy (Schlüssel „github-schluessel“) und kommt bewusst nicht ins Backup.
+const AUTO_ADRESSE = "https://api.github.com/repos/vctwkb2zb8-debug/garmin-sync/contents/data/app.json";
+const AUTO_PAUSE_MINUTEN = 15; // nicht bei jedem Öffnen neu fragen
+
+// Speichert die geholten Daten wie einen dritten Mail-Code (Art „auto“)
+function uebernehmeAutoDaten(daten) {
+  const mail = laden("mail-daten", {});
+  // Morgens hat die Uhr die Nacht oft noch nicht hochgeladen: dann die alten Körperdaten behalten
+  if (!daten.koerper && mail.auto && mail.auto.koerper) {
+    daten.koerper = mail.auto.koerper;
+  }
+  mail.auto = daten;
+  speichern("mail-daten", mail);
+  hakeEinheitenAb(daten.strava);
+}
+
+// Holt die Datei. Gibt true zurück, wenn neue Daten da sind; wirft einen Fehler mit
+// verständlichem Text, wenn etwas schiefgeht.
+async function holeAutoDaten(vonHand) {
+  const schluessel = laden("github-schluessel", "");
+  if (!schluessel) return false;
+  const zuletzt = laden("auto-geholt-um", 0);
+  if (!vonHand && Date.now() - zuletzt < AUTO_PAUSE_MINUTEN * 60 * 1000) return false;
+
+  let antwort;
+  try {
+    antwort = await fetch(AUTO_ADRESSE, {
+      headers: { Authorization: "Bearer " + schluessel, Accept: "application/vnd.github.raw+json" },
+      cache: "no-store"
+    });
+  } catch (fehler) {
+    throw new Error("Kein Netz. Die App zeigt die zuletzt geholten Werte.");
+  }
+  if (antwort.status === 401) throw new Error("Schlüssel ungültig oder abgelaufen. Bitte bei GitHub einen neuen erstellen.");
+  if (antwort.status === 403 || antwort.status === 404) throw new Error("Der Schlüssel darf garmin-sync nicht lesen. Beim Erstellen das Repo und „Contents: Read“ wählen.");
+  if (!antwort.ok) throw new Error("GitHub antwortet nicht richtig (" + antwort.status + "). Später nochmal.");
+
+  const daten = await antwort.json();
+  if (daten.v !== 1 || daten.art !== "auto") throw new Error("Die Datei hat ein unbekanntes Format.");
+  uebernehmeAutoDaten(daten);
+  speichern("auto-geholt-um", Date.now());
+  return true;
+}
+
+// Beim Öffnen der App: still im Hintergrund laden, Fehler nur in den Einstellungen zeigen
+function ladeAutomatisch() {
+  holeAutoDaten(false)
+    .then(function (neu) {
+      if (neu) {
+        speichern("auto-fehler", "");
+        zeigeHabits();
+        zeigeHeute();
+      }
+    })
+    .catch(function (fehler) {
+      speichern("auto-fehler", fehler.message);
+    });
+}
+
+function zeigeAutoStatus() {
+  const meldung = document.getElementById("auto-meldung");
+  const hatSchluessel = Boolean(laden("github-schluessel", ""));
+  document.getElementById("auto-schluessel").placeholder = hatSchluessel ? "Schlüssel ist gespeichert" : "github_pat_…";
+  document.getElementById("auto-entfernen").classList.toggle("versteckt", !hatSchluessel);
+  const fehler = laden("auto-fehler", "");
+  const zuletzt = laden("auto-geholt-um", 0);
+  if (!hatSchluessel) {
+    meldung.textContent = "Aus: Daten kommen nur über den Code aus der Mail.";
+  } else if (fehler) {
+    meldung.textContent = fehler;
+  } else if (zuletzt) {
+    meldung.textContent = "Zuletzt geholt: " + new Date(zuletzt).toLocaleString("de-DE", {
+      weekday: "short", hour: "2-digit", minute: "2-digit" }) + " Uhr";
+  } else {
+    meldung.textContent = "";
+  }
+  meldung.classList.toggle("fehler", Boolean(hatSchluessel && fehler));
+}
+
+document.getElementById("auto-speichern").addEventListener("click", async function () {
+  const feld = document.getElementById("auto-schluessel");
+  const schluessel = feld.value.trim();
+  if (schluessel) {
+    // Nur „fine-grained“ Schlüssel: die lassen sich auf ein Repo und „nur lesen“ beschränken.
+    // Klassische Schlüssel (ghp_…) dürften alle deine Repos ändern, die nehmen wir nicht.
+    if (!schluessel.startsWith("github_pat_")) {
+      zeigeAutoStatus();
+      const meldung = document.getElementById("auto-meldung");
+      meldung.textContent = "Bitte einen „fine-grained“ Schlüssel nehmen (beginnt mit github_pat_).";
+      meldung.classList.add("fehler");
+      return;
+    }
+    speichern("github-schluessel", schluessel);
+    feld.value = "";
+  }
+  document.getElementById("auto-meldung").textContent = "Lade …";
+  try {
+    await holeAutoDaten(true);
+    speichern("auto-fehler", "");
+    zeigeHabits();
+    zeigeHeute();
+  } catch (fehler) {
+    speichern("auto-fehler", fehler.message);
+  }
+  zeigeAutoStatus();
+});
+
+document.getElementById("auto-entfernen").addEventListener("click", function () {
+  localStorage.removeItem("github-schluessel");
+  localStorage.removeItem("auto-fehler");
+  zeigeAutoStatus();
+});
 
 // Knopf „Aus Mail einfügen“: erst die Zwischenablage versuchen, sonst ein Textfeld zeigen
 function zeigeMailMeldung(text, istFehler) {
@@ -2973,7 +3095,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v13";
+const APP_VERSION = "v14";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
@@ -3065,8 +3187,12 @@ document.addEventListener("visibilitychange", function () {
     zeigeTagebuchArchiv();
     zeigeAffirmationen();
     zeigeHeute();
+    ladeAutomatisch();
   }
 });
+
+// Beim Start einmal versuchen (ohne Schlüssel passiert nichts)
+ladeAutomatisch();
 
 // Jeder Knopf in der Leiste ruft beim Antippen zeigeBereich auf
 const knoepfe = document.querySelectorAll("nav button");

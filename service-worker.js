@@ -7,7 +7,7 @@
 // kümmert sich nur um die Programm-Dateien.
 
 // Name des Lagers. Bei neuen Dateien die Nummer erhöhen, dann räumt er das alte weg.
-const LAGER = "tages-app-v13";
+const LAGER = "tages-app-v14";
 
 // Diese Dateien braucht die App, um offline zu laufen
 const DATEIEN = [
@@ -49,6 +49,10 @@ self.addEventListener("activate", function (ereignis) {
 self.addEventListener("fetch", function (ereignis) {
   if (ereignis.request.method !== "GET") {
     return; // nur normale Abrufe behandeln
+  }
+  // Nur Dateien der App selbst. Abrufe bei GitHub (deine Körperdaten) kommen nie ins Lager.
+  if (new URL(ereignis.request.url).origin !== self.location.origin) {
+    return;
   }
 
   ereignis.respondWith(

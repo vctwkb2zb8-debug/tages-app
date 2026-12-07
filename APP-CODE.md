@@ -52,6 +52,10 @@ TAGESAPP1.eyJ2IjoxLCJhcnQiOiJtb3JnZW4i...
 
 | `koerper` | optional, Körperdaten von der Garmin-Uhr, fertig ausgewertet von `bericht.py` im privaten Repo garmin-sync. `null`, wenn die Uhr noch nicht synchronisiert hat. Siehe unten. |
 
+### Automatisch geholt (seit v14)
+
+Dasselbe JSON liegt im privaten Repo garmin-sync als `data/app.json`, mit `"art": "auto"` und nur den Feldern `v`, `art`, `erstellt`, `koerper`, `strava`. Die App holt es selbst (Einstellungen → Automatisch laden) und speichert es unter `mail-daten.auto`. Fehlt `koerper` (Uhr noch nicht synchronisiert), behält die App den letzten Wert.
+
 ### Feld `koerper` (seit v13)
 
 ```json
