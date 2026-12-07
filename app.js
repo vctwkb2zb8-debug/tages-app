@@ -822,6 +822,10 @@ function zeigeAffirmationen() {
   const knopf = document.getElementById("affirmationen-gelesen");
   knopf.textContent = gelesen ? "Heute gelesen – schön!" : "Heute gelesen";
   knopf.classList.toggle("fertig", gelesen);
+
+  // Im Tagebuch: aufgeklappt, solange heute noch nicht gelesen (oder noch kein Text da ist)
+  document.getElementById("affirmationen-status").textContent = gelesen ? "· heute gelesen" : "";
+  document.getElementById("affirmationen").open = !gelesen || text.trim() === "";
 }
 
 document.getElementById("affirmationen-gelesen").addEventListener("click", function () {
@@ -1976,8 +1980,8 @@ document.getElementById("gym-verlauf").addEventListener("toggle", function () {
 // Die Bereiche unten in der Leiste („Heute“ ist immer da)
 const REITER = [
   { id: "habits", name: "Habits" },
-  { id: "tagebuch", name: "Tagebuch" },
-  { id: "affirmationen", name: "Affirmationen" },
+  { id: "tagebuch", name: "Tagebuch (mit Affirmationen)" },
+  { id: "body", name: "Body" },
   { id: "gym", name: "Gym" }
 ];
 
@@ -1985,9 +1989,9 @@ const REITER = [
 // verschwindet auch der Kasten (er würde sonst ins Leere führen).
 const KAESTEN = [
   { id: "mail", name: "Aus der Mail (Termine, Wetter)", reiter: null },
-  { id: "koerper", name: "Körperdaten (Garmin, aus der Mail)", reiter: null },
+  { id: "koerper", name: "Body (Garmin)", reiter: "body" },
   { id: "routine", name: "Morgenroutine-Challenge", reiter: "habits" },
-  { id: "affirmationen", name: "Affirmationen", reiter: "affirmationen" },
+  { id: "affirmationen", name: "Affirmationen", reiter: "tagebuch" },
   { id: "habits", name: "Habits", reiter: "habits" },
   { id: "training", name: "Training", reiter: "gym" },
   { id: "tagebuch", name: "Tagebuch", reiter: "tagebuch" },
@@ -2356,7 +2360,15 @@ function zeigeWochenrueckblick() {
     const zustand = z.ist >= z.soll ? "erfüllt" : (vorbei ? "verfehlt" : "offen");
     return z.name + ": " + z.ist + "/" + z.soll + " – " + zustand;
   });
-  inhalt.append(sportTitel, eintragsListe(sport));
+  inhalt.append(sportTitel, eintragsListe(sport.concat(sportKmZeilen(montag, bis))));
+
+  // Körper: Ø Schlaf, HRV, Ruhepuls gegenüber der Vorwoche (aus dem Garmin-Verlauf)
+  const koerper = koerperWocheZeilen(montag, bis);
+  if (koerper.length > 0) {
+    const koerperTitel = document.createElement("h3");
+    koerperTitel.textContent = "Körper";
+    inhalt.append(koerperTitel, eintragsListe(koerper));
+  }
 
   // Happy-Rating: Durchschnitt dieser Woche und der Vorwoche
   const happy = laden("happy", {});
@@ -2407,6 +2419,56 @@ function zeigeWochenrueckblick() {
     speichern("wochen-reflexion", alle);
   });
   inhalt.append(reflexionTitel, feld);
+}
+
+// Kilometer dieser Woche und der Vorwoche, dazu die längste Einheit (Strava und Garmin abgeglichen)
+function sportKmZeilen(montag, bis) {
+  const code = neuesterAppCode();
+  const auto = laden("mail-daten", {}).auto;
+  // Die automatische Datei kennt auch die Vorwoche, darum bevorzugt
+  const einheiten = (auto && auto.strava) || (code && code.strava) || [];
+  const inWoche = function (von, bisTag) {
+    return einheiten.filter(function (e) { return e.datum >= von && e.datum <= bisTag; });
+  };
+  const diese = inWoche(montag, bis);
+  const vorher = inWoche(verschiebeTag(montag, -7), verschiebeTag(montag, -1));
+  if (diese.length === 0 && vorher.length === 0) return [];
+
+  const km = function (liste) {
+    return Math.round(liste.reduce(function (summe, e) { return summe + (e.km || 0); }, 0) * 10) / 10;
+  };
+  const minuten = diese.reduce(function (summe, e) { return summe + (e.minuten || 0); }, 0);
+  const zeilen = ["Gesamt: " + deutscheZahl(km(diese)) + " km · " + Math.floor(minuten / 60) + " h " + (minuten % 60) + " min" +
+    (vorher.length > 0 ? " (Vorwoche " + deutscheZahl(km(vorher)) + " km)" : "")];
+  const laengste = diese.slice().sort(function (a, b) { return (b.minuten || 0) - (a.minuten || 0); })[0];
+  if (laengste) {
+    zeilen.push("Längste Einheit: " + laengste.typ + ", " + laengste.minuten + " min" +
+      (laengste.km ? ", " + deutscheZahl(laengste.km) + " km" : "") + " (" + kurzesDatum(laengste.datum) + ")");
+  }
+  return zeilen;
+}
+
+// Wochenschnitte aus dem Garmin-Verlauf, mit Vorwoche zum Vergleich
+function koerperWocheZeilen(montag, bis) {
+  const auto = laden("mail-daten", {}).auto;
+  const verlauf = (auto && auto.verlauf) || [];
+  const schnittVon = function (feld, von, bisTag) {
+    const werte = verlauf
+      .filter(function (t) { return t.datum >= von && t.datum <= bisTag && typeof t[feld] === "number"; })
+      .map(function (t) { return t[feld]; });
+    if (werte.length === 0) return null;
+    return werte.reduce(function (a, b) { return a + b; }, 0) / werte.length;
+  };
+  const zeilen = [];
+  const felder = [["schlaf_h", "Schlaf", " h", 1], ["hrv_nacht_ms", "HRV", " ms", 0], ["ruhepuls", "Ruhepuls", "", 0]];
+  for (const [feld, name, einheit, stellen] of felder) {
+    const diese = schnittVon(feld, montag, bis);
+    if (diese === null) continue;
+    const vorher = schnittVon(feld, verschiebeTag(montag, -7), verschiebeTag(montag, -1));
+    zeilen.push("Ø " + name + " " + zahlText(diese, stellen) + einheit +
+      (vorher === null ? "" : " (Vorwoche " + zahlText(vorher, stellen) + einheit + ")"));
+  }
+  return zeilen;
 }
 
 document.getElementById("woche-zurueck").addEventListener("click", function () {
@@ -2544,7 +2606,10 @@ function wetterText(wetter) {
 function terminZeilen(termine) {
   return (termine || []).map(function (t) {
     const zeit = t.start ? t.start + (t.ende ? "–" + t.ende : "") + " " : "Ganztägig: ";
-    return (t.ueberschneidung ? "Achtung: Überschneidung – " : "") + zeit + t.titel;
+    let warnung = "";
+    if (t.ueberschneidung) warnung = "Achtung: Überschneidung – ";
+    else if (t.knapp) warnung = "Knapp (unter 15 min bis zum nächsten): ";
+    return warnung + zeit + t.titel;
   });
 }
 
@@ -2553,7 +2618,9 @@ function mailHeuteKasten() {
   const code = laden("mail-daten", {}).morgen;
   if (!code || code.fuer !== heute()) return null;
 
-  const zeilen = terminZeilen(code.termine);
+  // Zuerst die bis zu drei wichtigsten Punkte des Tages, dann alle Termine
+  const zeilen = (code.wichtig || []).map(function (w) { return "Wichtig: " + w; });
+  zeilen.push(...terminZeilen(code.termine));
   for (const m of code.antwortMails || []) {
     zeilen.push("Antworten: " + m.von + " – " + m.betreff);
   }
@@ -2573,6 +2640,12 @@ function mailMorgenKasten() {
   const zeilen = terminZeilen(code.termine);
   for (const g of code.geburtstage || []) {
     zeilen.push("Geburtstag: " + g.name + " – Nachricht oder Geschenk bereit?");
+  }
+  for (const v of code.vorbereiten || []) {
+    zeilen.push("Heute Abend vorbereiten: " + v);
+  }
+  for (const m of code.antwortMails || []) {
+    zeilen.push("Noch antworten: " + m.von + " – " + m.betreff);
   }
   if (zeilen.length === 0) zeilen.push("Keine Termine morgen");
 
@@ -2618,91 +2691,408 @@ function neuesteKoerperdaten() {
   return neuester;
 }
 
-// Eine Zeile pro Bereich, z. B. „Schlaf: 7,4 h ↑ (Ø 6,9) · Score 81 · …“
-function koerperZeilen(k) {
-  const zeilen = [];
-  const s = k.schlaf || {};
-  zeilen.push(["Schlaf", verbinde([
-    zahlText(s.h, 1) && zahlText(s.h, 1) + " h" + vergleichsPfeil(s.h, s.schnitt7, 0.5) +
-      (zahlText(s.schnitt7, 1) ? " (Ø " + zahlText(s.schnitt7, 1) + ")" : ""),
-    zahlText(s.score) && "Score " + zahlText(s.score),
-    zahlText(s.tief_min) && "Tief " + s.tief_min + " / REM " + (s.rem_min ?? "–") + " / wach " + (s.wach_min ?? "–") + " min",
-    s.start && s.ende && s.start + "–" + s.ende
-  ])]);
-
-  const h = k.hrv || {};
-  zeilen.push(["HRV", verbinde([
-    zahlText(h.nacht) && zahlText(h.nacht) + " ms" + vergleichsPfeil(h.nacht, h.schnitt7, 5) +
-      (zahlText(h.schnitt7) ? " (Ø " + zahlText(h.schnitt7) + ")" : ""),
-    HRV_STATUS[h.status]
-  ])]);
-
-  const r = k.ruhepuls || {};
-  zeilen.push(["Ruhepuls", zahlText(r.wert) && zahlText(r.wert) + vergleichsPfeil(r.wert, r.schnitt7, 2) +
-    (zahlText(r.schnitt7) ? " (Ø " + zahlText(r.schnitt7) + ")" : "")]);
-
-  const bb = k.body_battery || {};
-  zeilen.push(["Body Battery", zahlText(bb.max) && "bis " + bb.max + (zahlText(bb.min) ? ", tiefster Wert " + bb.min : "")]);
-
-  const re = k.readiness || {};
-  zeilen.push(["Readiness", zahlText(re.score) && verbinde([re.score, READINESS_STUFE[re.stufe]])]);
-
-  const st = k.stress || {};
-  zeilen.push(["Stress", zahlText(st.avg) && st.avg + vergleichsPfeil(st.avg, st.schnitt7, 5) +
-    (zahlText(st.schnitt7) ? " (Ø " + zahlText(st.schnitt7) + ")" : "")]);
-
-  const a = k.atmung || {};
-  const o = k.spo2 || {};
-  zeilen.push(["Atmung", verbinde([
-    zahlText(a.schlaf, 1) && zahlText(a.schlaf, 1) + " Atemzüge/min im Schlaf",
-    zahlText(o.schlaf) && "SpO2 " + o.schlaf + " %"
-  ])]);
-
-  const f = k.fitness || {};
-  let vo2 = zahlText(f.vo2max, 1) && "VO2max " + zahlText(f.vo2max, 1);
-  if (vo2 && f.vo2max_trend) vo2 += " (" + (f.vo2max_trend > 0 ? "+" : "") + zahlText(f.vo2max_trend, 1) + " in 4 Wo.)";
-  zeilen.push(["Fitness", verbinde([
-    vo2,
-    zahlText(f.fitnessalter) && "Fitnessalter " + zahlText(f.fitnessalter),
-    f.trainingsstatus_text
-  ])]);
-  zeilen.push(["Belastung", verbinde([
-    zahlText(f.belastung_akut) && "akut " + f.belastung_akut,
-    zahlText(f.belastung_chronisch) && "gewohnt " + f.belastung_chronisch,
-    zahlText(f.belastung_verhaeltnis, 1) && "Verhältnis " + zahlText(f.belastung_verhaeltnis, 1) + " (gut: 0,8–1,3)"
-  ])]);
-
-  const b = k.bewegung || {};
-  zeilen.push(["Bewegung", verbinde([
-    zahlText(b.schritte_gestern) && b.schritte_gestern.toLocaleString("de-DE") + " Schritte gestern",
-    zahlText(b.intensitaet_woche) && "Intensitätsminuten " + b.intensitaet_woche + " von " + (b.ziel || 150)
-  ])]);
-
-  // Bereiche ohne Werte (z. B. weil die Uhr etwas nicht misst) weglassen
-  return zeilen
-    .filter(function (zeile) { return zeile[1]; })
-    .map(function (zeile) { return zeile[0] + ": " + zeile[1]; });
-}
-
+// Schmaler Kasten auf „Heute“: Ampel und ein Satz. Ein Tipp öffnet den Reiter „Body“.
 function koerperKasten() {
   const neueste = neuesteKoerperdaten();
   if (!neueste) return null;
   const k = neueste.koerper;
-
   const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
-  const kasten = infoKasten((AMPEL_EMOJI[k.ampel] || "🫀") + " Körperdaten · " + stand, k.fazit || "", k.hinweise || []);
-
-  // Alle Werte aufklappbar, damit der Kasten kurz bleibt
-  const mehr = document.createElement("details");
-  mehr.className = "koerper-werte";
-  const titel = document.createElement("summary");
-  titel.textContent = "Alle Werte";
-  mehr.append(titel, eintragsListe(koerperZeilen(k)));
-  const hinweis = document.createElement("small");
-  hinweis.textContent = "Pfeile: Vergleich mit deinem 7-Tage-Schnitt. Hinweise aus deinen eigenen Werten, keine medizinische Beratung.";
-  mehr.append(hinweis);
-  kasten.append(mehr);
+  const kasten = infoKasten((AMPEL_EMOJI[k.ampel] || "🫀") + " Body · " + stand, k.fazit || "", (k.hinweise || []).slice(0, 2));
+  kasten.classList.add("antippbar");
+  kasten.addEventListener("click", function () {
+    zeigeBereich("body");
+  });
   return kasten;
+}
+
+// ===== Reiter „Body“: Körperdaten mit Verlauf =====
+// Die Werte kommen fertig aus der automatisch geholten Datei (mail-daten.auto):
+// "koerper" = heutige Einschätzung, "verlauf" = Tageswerte der letzten 60 Tage.
+// Diagramme zeichnet die App selbst als SVG (kleine Zeichenanweisungen, keine Bibliothek).
+
+// Jede Kennzahl: Feld im Verlauf, Name, Einheit, Nachkommastellen, Farbe (CSS-Variable),
+// Diagrammart und ob „höher“ gut oder schlecht ist (für den Pfeil-Text)
+const BODY_KENNZAHLEN = [
+  { feld: "schlaf_h", name: "Schlaf", einheit: "h", stellen: 1, farbe: "--body-schlaf", art: "balken", hoeherGut: true },
+  { feld: "hrv_nacht_ms", name: "HRV", einheit: "ms", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: true },
+  { feld: "ruhepuls", name: "Ruhepuls", einheit: "bpm", stellen: 0, farbe: "--body-puls", art: "linie", hoeherGut: false },
+  { feld: "body_battery_max", name: "Body Battery", einheit: "", stellen: 0, farbe: "--body-battery", art: "balken", hoeherGut: true },
+  { feld: "readiness", name: "Readiness", einheit: "", stellen: 0, farbe: "--body-readiness", art: "balken", hoeherGut: true },
+  { feld: "stress_avg", name: "Stress", einheit: "", stellen: 0, farbe: "--body-stress", art: "balken", hoeherGut: false },
+  { feld: "schritte", name: "Schritte", einheit: "", stellen: 0, farbe: "--body-schritte", art: "balken", hoeherGut: true },
+  { feld: "vo2max", name: "VO2max", einheit: "", stellen: 1, farbe: "--body-vo2", art: "linie", hoeherGut: true },
+  { feld: "atmung_schlaf", name: "Atmung", einheit: "/min", stellen: 1, farbe: "--body-readiness", art: "linie", hoeherGut: null },
+  { feld: "spo2_schlaf", name: "SpO2", einheit: "%", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: null }
+];
+const BODY_ZEITRAEUME = [7, 30, 60];
+let bodyTage = 30;            // gewählter Zeitraum
+let bodyAuswahl = "schlaf_h"; // welche Kennzahl groß gezeigt wird
+
+// Kurzes Datum für Achsen: "2026-12-07" → "07.12."
+function achsenDatum(datum) {
+  return datum.slice(8, 10) + "." + datum.slice(5, 7) + ".";
+}
+
+// Zahl mit Tausenderpunkt und deutschem Komma
+function bodyZahl(wert, stellen) {
+  if (typeof wert !== "number") return "–";
+  return wert.toLocaleString("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+}
+
+function svgElement(name, eigenschaften) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const schluessel in eigenschaften) el.setAttribute(schluessel, eigenschaften[schluessel]);
+  return el;
+}
+
+// Kleine Linie ohne Achsen (für die Kacheln)
+function miniLinie(punkte, farbe) {
+  const svg = svgElement("svg", { viewBox: "0 0 100 28", class: "body-mini", "aria-hidden": "true", preserveAspectRatio: "none" });
+  if (punkte.length < 2) return svg;
+  const werte = punkte.map(function (p) { return p.wert; });
+  const min = Math.min(...werte);
+  const max = Math.max(...werte);
+  const spanne = max - min || 1;
+  const pfad = punkte.map(function (p, i) {
+    const x = (i / (punkte.length - 1)) * 100;
+    const y = 25 - ((p.wert - min) / spanne) * 22;
+    return (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
+  }).join(" ");
+  svg.append(svgElement("path", { d: pfad, fill: "none", stroke: "var(" + farbe + ")", "stroke-width": 2,
+    "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
+  return svg;
+}
+
+// Großes Diagramm: Balken oder Linie, gestrichelte Linie = Durchschnitt.
+// Antippen (oder mit dem Finger darüberfahren) zeigt den Wert des Tages oben an.
+function grossesDiagramm(punkte, kennzahl) {
+  const huelle = document.createElement("div");
+  huelle.className = "body-diagramm";
+  const anzeige = document.createElement("div");
+  anzeige.className = "body-diagramm-wert";
+  huelle.append(anzeige);
+
+  const breite = 340, hoehe = 170, links = 6, rechts = 40, oben = 10, unten = 22;
+  const svg = svgElement("svg", { viewBox: "0 0 " + breite + " " + hoehe, role: "img",
+    "aria-label": kennzahl.name + ", Verlauf der letzten " + bodyTage + " Tage" });
+  huelle.append(svg);
+
+  if (punkte.length === 0) {
+    anzeige.textContent = "Noch keine Werte in diesem Zeitraum.";
+    return huelle;
+  }
+
+  const werte = punkte.map(function (p) { return p.wert; });
+  const schnitt = werte.reduce(function (a, b) { return a + b; }, 0) / werte.length;
+  // Balken starten bei 0, Linien nutzen den Bereich der Werte (mit etwas Luft)
+  let min = kennzahl.art === "balken" ? 0 : Math.min(...werte);
+  let max = Math.max(...werte);
+  if (kennzahl.art !== "balken") {
+    const luft = (max - min) * 0.15 || 1;
+    min -= luft;
+    max += luft;
+  }
+  const spanne = max - min || 1;
+  const plotBreite = breite - links - rechts;
+  const plotHoehe = hoehe - oben - unten;
+  const yVon = function (wert) { return oben + plotHoehe - ((wert - min) / spanne) * plotHoehe; };
+
+  // Zeitachse: jeder Kalendertag hat seinen Platz, auch wenn ein Wert fehlt
+  const ersterTag = verschiebeTag(heute(), -(bodyTage - 1));
+  const tagIndex = function (datum) {
+    return Math.round((new Date(datum + "T00:00") - new Date(ersterTag + "T00:00")) / 86400000);
+  };
+  const schritt = plotBreite / bodyTage;
+  const xVon = function (datum) { return links + tagIndex(datum) * schritt + schritt / 2; };
+
+  // Hilfslinien: oben, Mitte, unten (zurückhaltend)
+  for (const wert of [max, (max + min) / 2, min]) {
+    const y = yVon(wert);
+    svg.append(svgElement("line", { x1: links, x2: breite - rechts, y1: y, y2: y, class: "body-gitter" }));
+    const text = svgElement("text", { x: breite - rechts + 6, y: y + 4, class: "body-achse" });
+    text.textContent = bodyZahl(wert, kennzahl.stellen > 0 && spanne < 10 ? 1 : 0);
+    svg.append(text);
+  }
+
+  // Datum unten: erster Tag, Mitte, heute
+  const achsenTage = [[ersterTag, "start"], [verschiebeTag(ersterTag, Math.floor(bodyTage / 2)), "middle"], [heute(), "end"]];
+  for (const [datum, anker] of achsenTage) {
+    // erster Tag linksbündig, letzter rechtsbündig, damit nichts abgeschnitten wird
+    const x = anker === "start" ? links : anker === "end" ? breite - rechts : xVon(datum);
+    const text = svgElement("text", { x: x, y: hoehe - 4, class: "body-achse", "text-anchor": anker });
+    text.textContent = achsenDatum(datum);
+    svg.append(text);
+  }
+
+  const farbe = "var(" + kennzahl.farbe + ")";
+  if (kennzahl.art === "balken") {
+    const balkenBreite = Math.max(2, schritt - 2); // 2 px Abstand zwischen den Balken
+    for (const p of punkte) {
+      const y = yVon(p.wert);
+      const h = Math.max(1, yVon(min) - y);
+      // oben abgerundet, unten gerade auf der Grundlinie
+      const r = Math.min(4, balkenBreite / 2, h);
+      const x = xVon(p.datum) - balkenBreite / 2;
+      const d = "M" + x + " " + (y + h) + " V" + (y + r) + " Q" + x + " " + y + " " + (x + r) + " " + y +
+        " H" + (x + balkenBreite - r) + " Q" + (x + balkenBreite) + " " + y + " " + (x + balkenBreite) + " " + (y + r) +
+        " V" + (y + h) + " Z";
+      svg.append(svgElement("path", { d: d, fill: farbe }));
+    }
+  } else {
+    const pfad = punkte.map(function (p, i) {
+      return (i === 0 ? "M" : "L") + xVon(p.datum).toFixed(1) + " " + yVon(p.wert).toFixed(1);
+    }).join(" ");
+    svg.append(svgElement("path", { d: pfad, fill: "none", stroke: farbe, "stroke-width": 2,
+      "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    const letzter = punkte[punkte.length - 1];
+    svg.append(svgElement("circle", { cx: xVon(letzter.datum), cy: yVon(letzter.wert), r: 4, fill: farbe, class: "body-punkt" }));
+  }
+
+  // Durchschnitt als gestrichelte Linie
+  const ySchnitt = yVon(schnitt);
+  svg.append(svgElement("line", { x1: links, x2: breite - rechts, y1: ySchnitt, y2: ySchnitt, class: "body-schnitt" }));
+
+  // Markierung für den angetippten Tag
+  const markierung = svgElement("line", { y1: oben, y2: oben + plotHoehe, class: "body-markierung", visibility: "hidden" });
+  svg.append(markierung);
+
+  const standardText = "Ø " + bodyZahl(schnitt, kennzahl.stellen) + " " + kennzahl.einheit + " in " + bodyTage + " Tagen";
+  anzeige.textContent = standardText;
+
+  // Finger/Maus: nächstgelegenen Tag suchen und seinen Wert zeigen
+  function zeigeTag(ereignis) {
+    const rahmen = svg.getBoundingClientRect();
+    const x = (ereignis.clientX - rahmen.left) / rahmen.width * breite;
+    let naechster = punkte[0];
+    for (const p of punkte) {
+      if (Math.abs(xVon(p.datum) - x) < Math.abs(xVon(naechster.datum) - x)) naechster = p;
+    }
+    markierung.setAttribute("x1", xVon(naechster.datum));
+    markierung.setAttribute("x2", xVon(naechster.datum));
+    markierung.setAttribute("visibility", "visible");
+    anzeige.textContent = kurzesDatum(naechster.datum) + ": " + bodyZahl(naechster.wert, kennzahl.stellen) + " " + kennzahl.einheit;
+  }
+  svg.addEventListener("pointerdown", zeigeTag);
+  svg.addEventListener("pointermove", function (ereignis) {
+    if (ereignis.pointerType === "mouse" || ereignis.buttons > 0) zeigeTag(ereignis);
+  });
+  svg.addEventListener("pointerleave", function () {
+    markierung.setAttribute("visibility", "hidden");
+    anzeige.textContent = standardText;
+  });
+  return huelle;
+}
+
+// Werte einer Kennzahl im gewählten Zeitraum
+function bodyPunkte(verlauf, feld, tage) {
+  const ab = verschiebeTag(heute(), -(tage - 1));
+  return verlauf
+    .filter(function (t) { return t.datum >= ab && typeof t[feld] === "number"; })
+    .map(function (t) { return { datum: t.datum, wert: t[feld] }; });
+}
+
+// Eine Kachel: Name, heutiger (bzw. letzter) Wert, Vergleich zum Schnitt, kleine Linie
+function bodyKachel(kennzahl, verlauf) {
+  const punkte = bodyPunkte(verlauf, kennzahl.feld, bodyTage);
+  if (punkte.length === 0) return null;
+  const letzter = punkte[punkte.length - 1];
+  const vorher = punkte.slice(0, -1).map(function (p) { return p.wert; });
+  const schnitt = vorher.length ? vorher.reduce(function (a, b) { return a + b; }, 0) / vorher.length : null;
+
+  const kachel = document.createElement("button");
+  kachel.className = "body-kachel" + (kennzahl.feld === bodyAuswahl ? " aktiv" : "");
+  kachel.style.setProperty("--kachel-farbe", "var(" + kennzahl.farbe + ")");
+
+  const name = document.createElement("span");
+  name.className = "body-kachel-name";
+  name.textContent = kennzahl.name;
+  const wert = document.createElement("span");
+  wert.className = "body-kachel-wert";
+  wert.textContent = bodyZahl(letzter.wert, kennzahl.stellen);
+  const einheit = document.createElement("small");
+  einheit.textContent = kennzahl.einheit ? " " + kennzahl.einheit : "";
+  wert.append(einheit);
+  const vergleich = document.createElement("span");
+  vergleich.className = "body-kachel-vergleich";
+  vergleich.textContent = (letzter.datum === heute() ? "" : kurzesDatum(letzter.datum) + " · ") +
+    (schnitt === null ? "" : "Ø " + bodyZahl(schnitt, kennzahl.stellen) + vergleichsPfeil(letzter.wert, schnitt, Math.abs(schnitt) * 0.05));
+  kachel.append(name, wert, vergleich, miniLinie(punkte, kennzahl.farbe));
+
+  kachel.addEventListener("click", function () {
+    bodyAuswahl = kennzahl.feld;
+    zeigeBody();
+    document.getElementById("body-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  return kachel;
+}
+
+// Schlafphasen der letzten Nacht als ein geteilter Balken (Tief, REM, Leicht, Wach)
+function schlafPhasen(tag) {
+  if (!tag || typeof tag.schlaf_h !== "number" || typeof tag.schlaf_tief_min !== "number") return null;
+  const tief = tag.schlaf_tief_min, rem = tag.schlaf_rem_min || 0, wach = tag.schlaf_wach_min || 0;
+  const leicht = Math.max(0, Math.round(tag.schlaf_h * 60) - tief - rem);
+  const phasen = [["Tief", tief, "tief"], ["REM", rem, "rem"], ["Leicht", leicht, "leicht"], ["Wach", wach, "wach"]];
+  const gesamt = phasen.reduce(function (summe, p) { return summe + p[1]; }, 0) || 1;
+
+  const karte = document.createElement("div");
+  karte.className = "body-karte";
+  const titel = document.createElement("h3");
+  titel.textContent = "Schlafphasen letzte Nacht";
+  const balken = document.createElement("div");
+  balken.className = "body-phasen";
+  const legende = document.createElement("div");
+  legende.className = "body-legende";
+  for (const [name, minuten, klasse] of phasen) {
+    if (minuten <= 0) continue;
+    const teil = document.createElement("span");
+    teil.className = "phase-" + klasse;
+    teil.style.flexGrow = minuten;
+    balken.append(teil);
+    const eintrag = document.createElement("span");
+    const punkt = document.createElement("i");
+    punkt.className = "phase-" + klasse;
+    eintrag.append(punkt, name + " " + Math.floor(minuten / 60) + ":" + String(minuten % 60).padStart(2, "0") +
+      " (" + Math.round(minuten / gesamt * 100) + " %)");
+    legende.append(eintrag);
+  }
+  karte.append(titel, balken, legende);
+  return karte;
+}
+
+// Kleine Karte mit Zeilen „Name … Wert“
+function bodyListe(titelText, zeilen) {
+  zeilen = zeilen.filter(function (z) { return z[1]; });
+  if (zeilen.length === 0) return null;
+  const karte = document.createElement("div");
+  karte.className = "body-karte";
+  const titel = document.createElement("h3");
+  titel.textContent = titelText;
+  karte.append(titel);
+  for (const [name, wert] of zeilen) {
+    const zeile = document.createElement("div");
+    zeile.className = "body-zeile";
+    const links = document.createElement("span");
+    links.textContent = name;
+    const rechts = document.createElement("strong");
+    rechts.textContent = wert;
+    zeile.append(links, rechts);
+    karte.append(zeile);
+  }
+  return karte;
+}
+
+function zeigeBody() {
+  const inhalt = document.getElementById("body-inhalt");
+  inhalt.innerHTML = "";
+  const auto = laden("mail-daten", {}).auto;
+  const verlauf = (auto && auto.verlauf) || [];
+  const neueste = neuesteKoerperdaten();
+  const k = neueste ? neueste.koerper : null;
+
+  document.getElementById("body-stand").textContent = auto
+    ? "Garmin, Stand " + kurzesDatum(auto.erstellt.slice(0, 10)) + " " + auto.erstellt.slice(11, 16) + " Uhr"
+    : "";
+
+  if (!k && verlauf.length === 0) {
+    const leer = document.createElement("p");
+    leer.className = "hinweis";
+    leer.textContent = "Noch keine Körperdaten. Sie kommen automatisch, sobald unter Einstellungen → „Automatisch laden“ dein Schlüssel gespeichert ist.";
+    inhalt.append(leer);
+    return;
+  }
+
+  // 1. Heute: Ampel, Fazit, Hinweise
+  if (k) {
+    const karte = document.createElement("div");
+    karte.className = "body-karte body-heute ampel-" + (k.ampel || "keine");
+    const titel = document.createElement("strong");
+    titel.textContent = (AMPEL_EMOJI[k.ampel] || "🫀") + " " + (k.fazit || "");
+    karte.append(titel, eintragsListe(k.hinweise || []));
+    inhalt.append(karte);
+  }
+
+  // 2. Zeitraum wählen
+  const segment = document.createElement("div");
+  segment.className = "segment body-zeitraum";
+  for (const tage of BODY_ZEITRAEUME) {
+    const knopf = document.createElement("button");
+    knopf.textContent = tage + " T";
+    knopf.classList.toggle("aktiv", tage === bodyTage);
+    knopf.addEventListener("click", function () {
+      bodyTage = tage;
+      zeigeBody();
+    });
+    segment.append(knopf);
+  }
+  inhalt.append(segment);
+
+  // 3. Kacheln
+  const raster = document.createElement("div");
+  raster.className = "body-raster";
+  const sichtbare = [];
+  for (const kennzahl of BODY_KENNZAHLEN) {
+    const kachel = bodyKachel(kennzahl, verlauf);
+    if (kachel) {
+      raster.append(kachel);
+      sichtbare.push(kennzahl);
+    }
+  }
+  inhalt.append(raster);
+
+  // 4. Großes Diagramm der gewählten Kennzahl
+  const gewaehlt = sichtbare.find(function (z) { return z.feld === bodyAuswahl; }) || sichtbare[0];
+  if (gewaehlt) {
+    bodyAuswahl = gewaehlt.feld;
+    const karte = document.createElement("div");
+    karte.className = "body-karte";
+    karte.id = "body-detail";
+    const titel = document.createElement("h3");
+    titel.textContent = gewaehlt.name + (gewaehlt.einheit ? " (" + gewaehlt.einheit + ")" : "");
+    karte.append(titel, grossesDiagramm(bodyPunkte(verlauf, gewaehlt.feld, bodyTage), gewaehlt));
+    inhalt.append(karte);
+  }
+
+  // 5. Schlafphasen der letzten Nacht
+  const letzteNacht = verlauf.length ? verlauf[verlauf.length - 1] : null;
+  const phasen = schlafPhasen(letzteNacht);
+  if (phasen) inhalt.append(phasen);
+
+  // 6. Fitness und Belastung (ändern sich langsam)
+  if (k) {
+    const f = k.fitness || {};
+    const fitness = bodyListe("Fitness", [
+      ["VO2max", zahlText(f.vo2max, 1) && zahlText(f.vo2max, 1) +
+        (f.vo2max_trend ? " (" + (f.vo2max_trend > 0 ? "+" : "") + zahlText(f.vo2max_trend, 1) + " in 4 Wo.)" : "")],
+      ["Fitnessalter", zahlText(f.fitnessalter)],
+      ["Trainingsstatus", f.trainingsstatus_text],
+      ["Belastung akut / gewohnt", zahlText(f.belastung_akut) && f.belastung_akut + " / " + (f.belastung_chronisch ?? "–")],
+      ["Verhältnis (gut 0,8–1,3)", zahlText(f.belastung_verhaeltnis, 1)]
+    ]);
+    if (fitness) inhalt.append(fitness);
+
+    const b = k.bewegung || {};
+    const bewegung = bodyListe("Bewegung", [
+      ["Intensitätsminuten diese Woche", zahlText(b.intensitaet_woche) && b.intensitaet_woche + " von " + (b.ziel || 150)],
+      ["Schritte gestern", zahlText(b.schritte_gestern) && bodyZahl(b.schritte_gestern, 0)]
+    ]);
+    if (bewegung) inhalt.append(bewegung);
+  }
+
+  // 7. Sport-Einheiten dieser Woche
+  const montag = montagVon(heute());
+  const einheiten = ((auto && auto.strava) || []).filter(function (e) { return e.datum >= montag; });
+  if (einheiten.length > 0) {
+    const sport = bodyListe("Sport diese Woche", einheiten.map(function (e) {
+      return [kurzesDatum(e.datum) + " · " + e.typ, e.minuten + " min" + (e.km ? " · " + deutscheZahl(e.km) + " km" : "")];
+    }));
+    inhalt.append(sport);
+  }
+
+  const hinweis = document.createElement("p");
+  hinweis.className = "hinweis body-fuss";
+  hinweis.textContent = "Antippen einer Kachel zeigt ihren Verlauf. Gestrichelt: dein Durchschnitt im Zeitraum. " +
+    "Hinweise aus deinen eigenen Werten, keine medizinische Beratung.";
+  inhalt.append(hinweis);
 }
 
 // --- Automatisch laden (Variante B) ---
@@ -2785,6 +3175,7 @@ function ladeAutomatisch() {
         speichern("auto-fehler", "");
         zeigeHabits();
         zeigeHeute();
+        zeigeBody();
       }
       zeigeMailKnopf();
     })
@@ -2936,7 +3327,7 @@ function zeigeHeute() {
     "Affirmationen",
     gelesen ? "Heute gelesen" : "Noch nicht gelesen",
     [],
-    "affirmationen",
+    "tagebuch",
     gelesen
   ));
 
@@ -3128,7 +3519,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v15";
+const APP_VERSION = "v16";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
@@ -3205,6 +3596,9 @@ function zeigeBereich(name) {
   // 4. Die Startseite jedes Mal neu berechnen – in den anderen Bereichen kann sich ja was geändert haben
   if (name === "heute") {
     zeigeHeute();
+  }
+  if (name === "body") {
+    zeigeBody();
   }
   if (name === "einstellungen") {
     zeigeEinstellungen();
