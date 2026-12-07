@@ -50,4 +50,27 @@ TAGESAPP1.eyJ2IjoxLCJhcnQiOiJtb3JnZW4i...
 | `strava` | **alle** Strava-Einheiten der laufenden Woche ab Montag bis jetzt; `typ`: `"laufen"`, `"kraft"`, `"schwimmen"` oder `"sonstiges"` |
 | `wecker` | nur abends: Weckzeit für morgen als `"HH:MM"` (Regel wie in der Mail), morgens `null` |
 
+| `koerper` | optional, Körperdaten von der Garmin-Uhr, fertig ausgewertet von `bericht.py` im privaten Repo garmin-sync. `null`, wenn die Uhr noch nicht synchronisiert hat. Siehe unten. |
+
+### Feld `koerper` (seit v13)
+
+```json
+{
+  "datum": "2026-12-08", "ampel": "gelb", "fazit": "Mittel erholt: …", "hinweise": ["…"],
+  "schlaf": { "h": 6.4, "score": 72, "tief_min": 55, "rem_min": 80, "wach_min": 12, "start": "00:40", "ende": "07:05", "schnitt7": 7.2 },
+  "hrv": { "nacht": 48, "woche": 52, "status": "BALANCED", "schnitt7": 50 },
+  "ruhepuls": { "wert": 54, "schnitt7": 51.3 },
+  "body_battery": { "max": 70, "min": 18 },
+  "readiness": { "score": 55, "stufe": "MODERATE" },
+  "stress": { "avg": 31, "schnitt7": 27 },
+  "atmung": { "schlaf": 14.2, "schnitt7": 14 },
+  "spo2": { "schlaf": 95, "tag_avg": 96, "tag_min": 89, "schnitt7": 95 },
+  "bewegung": { "schritte_gestern": 9312, "intensitaet_woche": 64, "ziel": 150 },
+  "fitness": { "vo2max": 49.5, "vo2max_trend": 0.8, "fitnessalter": 20, "trainingsstatus_text": "produktiv (Fitness steigt)",
+               "belastung_akut": 420, "belastung_chronisch": 380, "belastung_verhaeltnis": 1.1 }
+}
+```
+
+`ampel`: `"gruen"`, `"gelb"`, `"rot"` oder `null`. Jeder Einzelwert darf `null` sein (die App lässt ihn dann weg). Die App rechnet nichts selbst aus, sie zeigt nur an.
+
 Leere Listen als `[]`, fehlende Werte als `null`. Keine weiteren Felder nötig; zusätzliche Felder ignoriert die App.

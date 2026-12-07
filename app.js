@@ -1985,6 +1985,7 @@ const REITER = [
 // verschwindet auch der Kasten (er würde sonst ins Leere führen).
 const KAESTEN = [
   { id: "mail", name: "Aus der Mail (Termine, Wetter)", reiter: null },
+  { id: "koerper", name: "Körperdaten (Garmin, aus der Mail)", reiter: null },
   { id: "routine", name: "Morgenroutine-Challenge", reiter: "habits" },
   { id: "affirmationen", name: "Affirmationen", reiter: "affirmationen" },
   { id: "habits", name: "Habits", reiter: "habits" },
@@ -2573,6 +2574,132 @@ function mailMorgenKasten() {
   return infoKasten("🌙 Morgen laut Mail · Stand " + code.erstellt.slice(11, 16), wetterText(code.wetter), zeilen);
 }
 
+// --- Körperdaten (Garmin, kommt fertig ausgewertet im Mail-Code mit) ---
+
+// Die Mail rechnet Ampel, Fazit und Hinweise aus. Die App zeigt sie nur an.
+const AMPEL_EMOJI = { gruen: "🟢", gelb: "🟡", rot: "🔴" };
+const HRV_STATUS = { BALANCED: "ausgeglichen", UNBALANCED: "unausgeglichen", LOW: "niedrig", POOR: "schlecht" };
+const READINESS_STUFE = { PRIME: "top", HIGH: "hoch", MODERATE: "mittel", LOW: "niedrig", POOR: "schlecht" };
+
+// Zahl mit deutschem Komma; fehlt der Wert, kommt null zurück
+function zahlText(wert, stellen) {
+  if (typeof wert !== "number") return null;
+  return wert.toFixed(stellen || 0).replace(".", ",");
+}
+
+// Pfeil im Vergleich zum eigenen 7-Tage-Schnitt: ↑ deutlich höher, ↓ deutlich niedriger, → etwa gleich
+function vergleichsPfeil(wert, schnitt, spielraum) {
+  if (typeof wert !== "number" || typeof schnitt !== "number") return "";
+  if (wert > schnitt + spielraum) return " ↑";
+  if (wert < schnitt - spielraum) return " ↓";
+  return " →";
+}
+
+// Nimmt nur die Teile, die einen Wert haben, und verbindet sie mit „ · “
+function verbinde(teile) {
+  return teile.filter(Boolean).join(" · ");
+}
+
+// Der jüngste Körperdaten-Block aus Morgen- oder Abend-Code (morgens fehlt er oft,
+// weil die Uhr noch nicht synchronisiert hat). Älter als gestern: nicht mehr zeigen.
+function neuesteKoerperdaten() {
+  const mail = laden("mail-daten", {});
+  const bloecke = [mail.morgen, mail.abend]
+    .filter(function (code) { return code && code.koerper; })
+    .map(function (code) { return { koerper: code.koerper, erstellt: code.erstellt }; });
+  bloecke.sort(function (a, b) { return a.erstellt < b.erstellt ? 1 : -1; });
+  const neuester = bloecke[0];
+  if (!neuester || neuester.koerper.datum < verschiebeTag(heute(), -1)) return null;
+  return neuester;
+}
+
+// Eine Zeile pro Bereich, z. B. „Schlaf: 7,4 h ↑ (Ø 6,9) · Score 81 · …“
+function koerperZeilen(k) {
+  const zeilen = [];
+  const s = k.schlaf || {};
+  zeilen.push(["Schlaf", verbinde([
+    zahlText(s.h, 1) && zahlText(s.h, 1) + " h" + vergleichsPfeil(s.h, s.schnitt7, 0.5) +
+      (zahlText(s.schnitt7, 1) ? " (Ø " + zahlText(s.schnitt7, 1) + ")" : ""),
+    zahlText(s.score) && "Score " + zahlText(s.score),
+    zahlText(s.tief_min) && "Tief " + s.tief_min + " / REM " + (s.rem_min ?? "–") + " / wach " + (s.wach_min ?? "–") + " min",
+    s.start && s.ende && s.start + "–" + s.ende
+  ])]);
+
+  const h = k.hrv || {};
+  zeilen.push(["HRV", verbinde([
+    zahlText(h.nacht) && zahlText(h.nacht) + " ms" + vergleichsPfeil(h.nacht, h.schnitt7, 5) +
+      (zahlText(h.schnitt7) ? " (Ø " + zahlText(h.schnitt7) + ")" : ""),
+    HRV_STATUS[h.status]
+  ])]);
+
+  const r = k.ruhepuls || {};
+  zeilen.push(["Ruhepuls", zahlText(r.wert) && zahlText(r.wert) + vergleichsPfeil(r.wert, r.schnitt7, 2) +
+    (zahlText(r.schnitt7) ? " (Ø " + zahlText(r.schnitt7) + ")" : "")]);
+
+  const bb = k.body_battery || {};
+  zeilen.push(["Body Battery", zahlText(bb.max) && "bis " + bb.max + (zahlText(bb.min) ? ", tiefster Wert " + bb.min : "")]);
+
+  const re = k.readiness || {};
+  zeilen.push(["Readiness", zahlText(re.score) && verbinde([re.score, READINESS_STUFE[re.stufe]])]);
+
+  const st = k.stress || {};
+  zeilen.push(["Stress", zahlText(st.avg) && st.avg + vergleichsPfeil(st.avg, st.schnitt7, 5) +
+    (zahlText(st.schnitt7) ? " (Ø " + zahlText(st.schnitt7) + ")" : "")]);
+
+  const a = k.atmung || {};
+  const o = k.spo2 || {};
+  zeilen.push(["Atmung", verbinde([
+    zahlText(a.schlaf, 1) && zahlText(a.schlaf, 1) + " Atemzüge/min im Schlaf",
+    zahlText(o.schlaf) && "SpO2 " + o.schlaf + " %"
+  ])]);
+
+  const f = k.fitness || {};
+  let vo2 = zahlText(f.vo2max, 1) && "VO2max " + zahlText(f.vo2max, 1);
+  if (vo2 && f.vo2max_trend) vo2 += " (" + (f.vo2max_trend > 0 ? "+" : "") + zahlText(f.vo2max_trend, 1) + " in 4 Wo.)";
+  zeilen.push(["Fitness", verbinde([
+    vo2,
+    zahlText(f.fitnessalter) && "Fitnessalter " + zahlText(f.fitnessalter),
+    f.trainingsstatus_text
+  ])]);
+  zeilen.push(["Belastung", verbinde([
+    zahlText(f.belastung_akut) && "akut " + f.belastung_akut,
+    zahlText(f.belastung_chronisch) && "gewohnt " + f.belastung_chronisch,
+    zahlText(f.belastung_verhaeltnis, 1) && "Verhältnis " + zahlText(f.belastung_verhaeltnis, 1) + " (gut: 0,8–1,3)"
+  ])]);
+
+  const b = k.bewegung || {};
+  zeilen.push(["Bewegung", verbinde([
+    zahlText(b.schritte_gestern) && b.schritte_gestern.toLocaleString("de-DE") + " Schritte gestern",
+    zahlText(b.intensitaet_woche) && "Intensitätsminuten " + b.intensitaet_woche + " von " + (b.ziel || 150)
+  ])]);
+
+  // Bereiche ohne Werte (z. B. weil die Uhr etwas nicht misst) weglassen
+  return zeilen
+    .filter(function (zeile) { return zeile[1]; })
+    .map(function (zeile) { return zeile[0] + ": " + zeile[1]; });
+}
+
+function koerperKasten() {
+  const neueste = neuesteKoerperdaten();
+  if (!neueste) return null;
+  const k = neueste.koerper;
+
+  const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
+  const kasten = infoKasten((AMPEL_EMOJI[k.ampel] || "🫀") + " Körperdaten · " + stand, k.fazit || "", k.hinweise || []);
+
+  // Alle Werte aufklappbar, damit der Kasten kurz bleibt
+  const mehr = document.createElement("details");
+  mehr.className = "koerper-werte";
+  const titel = document.createElement("summary");
+  titel.textContent = "Alle Werte";
+  mehr.append(titel, eintragsListe(koerperZeilen(k)));
+  const hinweis = document.createElement("small");
+  hinweis.textContent = "Pfeile: Vergleich mit deinem 7-Tage-Schnitt. Hinweise aus deinen eigenen Werten, keine medizinische Beratung.";
+  mehr.append(hinweis);
+  kasten.append(mehr);
+  return kasten;
+}
+
 // Knopf „Aus Mail einfügen“: erst die Zwischenablage versuchen, sonst ein Textfeld zeigen
 function zeigeMailMeldung(text, istFehler) {
   const meldung = document.getElementById("mailcode-meldung");
@@ -2639,6 +2766,10 @@ function zeigeHeute() {
   // 0. Aus der Morgen-Mail: Termine, Wetter, Geburtstage, Antwort-Mails
   const mailHeute = mailHeuteKasten();
   if (mailHeute && kastenAn("mail")) kaesten.append(mailHeute);
+
+  // 0b. Körperdaten von der Garmin-Uhr (Ampel, Fazit, alle Werte aufklappbar)
+  const koerper = koerperKasten();
+  if (koerper && kastenAn("koerper")) kaesten.append(koerper);
 
   // 0b. Morgenroutine-Challenge (nur 16.–29.10.)
   const routine = morgenroutineKasten(tagHabits);
@@ -2842,7 +2973,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v12";
+const APP_VERSION = "v13";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
