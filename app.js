@@ -2728,9 +2728,121 @@ function zeigeHeute() {
 }
 
 
+// ===== Backup (Daten sichern und wieder einspielen) =====
+// Alle Einträge liegen nur im localStorage dieses Handys. Wird die App gelöscht oder das
+// Handy gewechselt, wären sie weg. Darum kann man sie hier als Datei (JSON) sichern.
+// Die Datei entsteht direkt auf dem Gerät, es wird nichts ins Netz geschickt.
+
+// Welche Speicher-Schlüssel ins Backup kommen. Bewusst eine feste Liste: „Mein Tag“ und
+// die Gym-App liegen auf derselben Adresse und teilen sich den localStorage, ihre Daten
+// sollen hier weder mitgesichert noch beim Einspielen überschrieben werden.
+// Neuer Speicher-Schlüssel in der App? Dann hier ergänzen!
+const BACKUP_SCHLUESSEL = [
+  "checkliste-punkte", "habits-tage", "happy", "mindest-habits", "sport-ziele",
+  "tagebuch", "affirmationen-text", "wochen-reflexion",
+  "gym-plan", "gym", "gym-review-ok",
+  "einstellungen", "wecker", "name", "mail-daten", "todos",
+  // kleine Merker, damit einmalige Umstellungen nach dem Einspielen nicht erneut laufen
+  "habits-vorlage-eingerichtet", "habits-morgen-ergaenzt", "gym-dehnen-ergaenzt", "tagebuch-bereinigt"
+];
+
+// Packt alle Einträge in ein Objekt: { app, format, erstellt, daten: { schluessel: wert } }
+function erstelleBackup() {
+  const daten = {};
+  for (const schluessel of BACKUP_SCHLUESSEL) {
+    const text = localStorage.getItem(schluessel);
+    if (text !== null) {
+      daten[schluessel] = JSON.parse(text);
+    }
+  }
+  return {
+    app: "tages-app",
+    format: 1,
+    version: APP_VERSION,
+    erstellt: new Date().toISOString(),
+    daten: daten
+  };
+}
+
+// „Backup speichern“: macht aus dem Objekt eine Datei und bietet sie zum Speichern an
+document.getElementById("backup-speichern").addEventListener("click", function () {
+  const meldung = document.getElementById("backup-meldung");
+  const backup = erstelleBackup();
+  const dateiname = "tages-app-backup-" + heute() + ".json";
+  // Blob = ein Stück Daten im Speicher, das sich wie eine Datei verhält
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const anzahl = Object.keys(backup.daten).length;
+
+  // Auf dem Handy: das Teilen-Menü öffnen („In Dateien sichern“). Das klappt in der
+  // installierten App zuverlässiger als ein Download.
+  const datei = new File([blob], dateiname, { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+    navigator.share({ files: [datei], title: dateiname })
+      .then(function () { meldung.textContent = "Backup erstellt (" + anzahl + " Bereiche)."; })
+      .catch(function () { meldung.textContent = "Abgebrochen, es wurde nichts gespeichert."; });
+    return;
+  }
+
+  // Sonst (z. B. am PC): ganz normal herunterladen
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = dateiname;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  meldung.textContent = "Backup heruntergeladen: " + dateiname + " (" + anzahl + " Bereiche).";
+});
+
+// „Backup einspielen“: öffnet die Dateiauswahl
+document.getElementById("backup-einspielen").addEventListener("click", function () {
+  document.getElementById("backup-datei").click();
+});
+
+// Datei gewählt: lesen, prüfen, nachfragen, dann alle Einträge ersetzen
+document.getElementById("backup-datei").addEventListener("change", function (ereignis) {
+  const meldung = document.getElementById("backup-meldung");
+  const datei = ereignis.target.files[0];
+  ereignis.target.value = ""; // damit man dieselbe Datei später nochmal wählen kann
+  if (!datei) return;
+
+  datei.text().then(function (text) {
+    let backup;
+    try {
+      backup = JSON.parse(text);
+    } catch (fehler) {
+      meldung.textContent = "Das ist keine gültige Backup-Datei.";
+      return;
+    }
+    if (!backup || backup.app !== "tages-app" || backup.format !== 1 || typeof backup.daten !== "object") {
+      meldung.textContent = "Das ist kein Backup der Tages-App.";
+      return;
+    }
+
+    const vom = new Date(backup.erstellt).toLocaleString("de-DE");
+    const ok = confirm("Backup vom " + vom + " einspielen?\n\n" +
+      "Alle jetzigen Einträge werden dadurch ersetzt. Tipp: vorher selbst ein Backup speichern.");
+    if (!ok) {
+      meldung.textContent = "Abgebrochen, es wurde nichts verändert.";
+      return;
+    }
+
+    // Ersetzen: was im Backup steht, wird gespeichert, alles andere aus der Liste gelöscht.
+    // So sieht die App danach genau so aus wie beim Sichern.
+    for (const schluessel of BACKUP_SCHLUESSEL) {
+      if (schluessel in backup.daten) {
+        speichern(schluessel, backup.daten[schluessel]);
+      } else {
+        localStorage.removeItem(schluessel);
+      }
+    }
+    meldung.textContent = "Backup eingespielt, lade neu …";
+    location.reload();
+  });
+});
+
+
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v11";
+const APP_VERSION = "v12";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {

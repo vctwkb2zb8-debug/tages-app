@@ -242,6 +242,15 @@
       <p class="hinweis">0 = kein Pausen-Timer.</p>
     </details>
 
+    <!-- Backup: alle Einträge als Datei sichern und wieder einspielen (alles bleibt auf dem Gerät) -->
+    <h3>Daten sichern</h3>
+    <p class="hinweis">Speichert alle Einträge als Datei auf deinem Handy, z. B. in „Dateien“. Die Datei enthält dein Tagebuch, also nur privat aufbewahren.</p>
+    <button id="backup-speichern" class="nebenknopf sichern-knopf">Backup speichern</button>
+    <button id="backup-einspielen" class="nebenknopf einspielen-knopf">Backup einspielen</button>
+    <!-- Unsichtbares Dateifeld: öffnet die Dateiauswahl, wenn man auf „Backup einspielen“ tippt -->
+    <input id="backup-datei" type="file" accept=".json,application/json" hidden>
+    <p id="backup-meldung" class="hinweis"></p>
+
     <!-- App-Version und Knopf zum Aktualisieren (löscht nur die Programm-Kopie, nie deine Einträge) -->
     <h3>App</h3>
     <p id="app-version" class="hinweis"></p>
