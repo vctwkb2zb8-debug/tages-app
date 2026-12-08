@@ -2697,7 +2697,7 @@ function koerperKasten() {
   if (!neueste) return null;
   const k = neueste.koerper;
   const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
-  const kasten = infoKasten((AMPEL_EMOJI[k.ampel] || "🫀") + " Body · " + stand, k.fazit || "", (k.hinweise || []).slice(0, 2));
+  const kasten = infoKasten((k.schlaf_fehlt ? "⏳" : AMPEL_EMOJI[k.ampel] || "🫀") + " Body · " + stand, k.fazit || "", (k.hinweise || []).slice(0, 2));
   kasten.classList.add("antippbar");
   kasten.addEventListener("click", function () {
     zeigeBereich("body");
@@ -3006,7 +3006,7 @@ function zeigeBody() {
     const karte = document.createElement("div");
     karte.className = "body-karte body-heute ampel-" + (k.ampel || "keine");
     const titel = document.createElement("strong");
-    titel.textContent = (AMPEL_EMOJI[k.ampel] || "🫀") + " " + (k.fazit || "");
+    titel.textContent = (k.schlaf_fehlt ? "⏳" : AMPEL_EMOJI[k.ampel] || "🫀") + " " + (k.fazit || "");
     karte.append(titel, eintragsListe(k.hinweise || []));
     inhalt.append(karte);
   }
@@ -3519,7 +3519,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v16";
+const APP_VERSION = "v17";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
