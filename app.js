@@ -3095,6 +3095,23 @@ function zeigeBody() {
   inhalt.append(hinweis);
 }
 
+// Knopf im Body-Reiter: sofort neu holen, ohne Wartezeit
+document.getElementById("body-aktualisieren").addEventListener("click", async function () {
+  const stand = document.getElementById("body-stand");
+  stand.textContent = "Lade …";
+  try {
+    await holeAutoDaten(true);
+    speichern("auto-fehler", "");
+    zeigeHabits();
+    zeigeHeute();
+  } catch (fehler) {
+    speichern("auto-fehler", fehler.message);
+  }
+  zeigeBody();
+  const fehler = laden("auto-fehler", "");
+  if (fehler) stand.textContent = fehler;
+});
+
 // --- Automatisch laden (Variante B) ---
 // Der GitHub-Workflow im privaten Repo garmin-sync legt mehrmals am Tag data/app.json ab
 // (Körperdaten und Einheiten der Woche). Die App holt die Datei beim Öffnen selbst.
@@ -3104,7 +3121,7 @@ const AUTO_ORDNER = "https://api.github.com/repos/vctwkb2zb8-debug/garmin-sync/c
 // app.json: Körperdaten und Sport (GitHub-Workflow, 3× täglich)
 // mail-morgen.json / mail-abend.json: Termine, Wetter, Geburtstage, Weckzeit (die Mail-Routinen)
 const AUTO_DATEIEN = ["app.json", "mail-morgen.json", "mail-abend.json"];
-const AUTO_PAUSE_MINUTEN = 15; // nicht bei jedem Öffnen neu fragen
+const AUTO_PAUSE_MINUTEN = 1; // beim Öffnen fast immer frisch holen (GitHub erlaubt 5000 Abrufe pro Stunde)
 
 // Speichert die geholten Daten wie einen dritten Mail-Code (Art „auto“)
 function uebernehmeAutoDaten(daten) {
@@ -3519,7 +3536,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v17";
+const APP_VERSION = "v18";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
