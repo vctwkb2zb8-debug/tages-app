@@ -61,28 +61,7 @@ function eintragsListe(eintraege) {
 }
 
 
-// Feine Linien-Symbole statt Emojis. Jedes ist ein kleiner SVG-Pfad (Zeichenanweisung)
-// auf einem 24 × 24 großen Raster: M = Stift hinsetzen, l/L = Linie ziehen, z = schließen.
-const SYMBOLE = {
-  haken: "M5 12.5l4.5 4.5L19 7.5",
-  kreuz: "M6 6l12 12M18 6L6 18",
-  stift: "M4 20h4L19 9l-4-4L4 16z",
-  hoch: "M6 15l6-6 6 6",
-  runter: "M6 9l6 6 6-6"
-};
-
-// Baut ein Symbol als Element, z. B. symbol("haken")
-function symbol(name) {
-  const ns = "http://www.w3.org/2000/svg"; // SVG-Elemente brauchen diesen „Namensraum“
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("class", "symbol");
-  svg.setAttribute("aria-hidden", "true");
-  const pfad = document.createElementNS(ns, "path");
-  pfad.setAttribute("d", SYMBOLE[name]);
-  svg.append(pfad);
-  return svg;
-}
+// Die Piktogramme (symbol, titelMitSymbol) stehen in symbole.js.
 
 
 // ===== Gewählter Tag (Datumsleiste) =====
@@ -2266,18 +2245,22 @@ function zeichneRollen() {
 
 // Baut einen Kasten mit Überschrift, Text und (falls vorhanden) einer Liste.
 // Ein Tipp auf den Kasten öffnet den passenden Bereich.
-function heuteKasten(titel, text, eintraege, zielBereich, fertig) {
+// bild = Name des Piktogramms (symbole.js). Rechts: Ring = offen, Kreis mit Haken = erledigt.
+function heuteKasten(titel, text, eintraege, zielBereich, fertig, bild) {
   const kasten = document.createElement("button");
   kasten.className = "heute-kasten";
   if (fertig) {
     kasten.classList.add("fertig");
   }
 
-  const ueberschrift = document.createElement("strong");
-  ueberschrift.textContent = (fertig ? "✅ " : "⏳ ") + titel;
   const beschreibung = document.createElement("span");
   beschreibung.textContent = text;
-  kasten.append(ueberschrift, beschreibung, eintragsListe(eintraege));
+  const status = document.createElement("span");
+  status.className = "status";
+  status.setAttribute("role", "img");
+  status.setAttribute("aria-label", fertig ? "erledigt" : "offen");
+  if (fertig) status.append(symbol("haken"));
+  kasten.append(titelMitSymbol("strong", bild, titel), beschreibung, eintragsListe(eintraege), status);
 
   kasten.addEventListener("click", function () {
     zeigeBereich(zielBereich);
@@ -2343,7 +2326,8 @@ function morgenroutineKasten(tagHabits) {
     offen.length === 0 ? "Alles geschafft" : "Aufstehen 8:00 · Affirmationen · Frühstück · 1 h Lernen",
     offen,
     "habits",
-    offen.length === 0
+    offen.length === 0,
+    "flagge"
   );
 }
 
@@ -2390,7 +2374,7 @@ function sportKasten() {
     }
   }
 
-  return heuteKasten("Sport diese Woche", zeile, hinweise, "habits", hinweise.length === 0);
+  return heuteKasten("Sport diese Woche", zeile, hinweise, "habits", hinweise.length === 0, "laufen");
 }
 
 
@@ -2412,8 +2396,7 @@ function schlafKasten() {
   const kasten = document.createElement("div");
   kasten.className = "heute-kasten neutral";
 
-  const ueberschrift = document.createElement("strong");
-  ueberschrift.textContent = "😴 Schlafenszeit";
+  const ueberschrift = titelMitSymbol("strong", "mond", "Schlafenszeit");
   const text = document.createElement("span");
   text.textContent = "Licht aus um ca. " + lichtAus(wecker) + " (Wecker ";
 
@@ -2683,14 +2666,12 @@ function kurzesDatum(datum) {
 }
 
 // Ein Kasten nur zum Lesen (kein Knopf)
-function infoKasten(titel, text, eintraege) {
+function infoKasten(titel, text, eintraege, bild) {
   const kasten = document.createElement("div");
   kasten.className = "heute-kasten neutral";
-  const ueberschrift = document.createElement("strong");
-  ueberschrift.textContent = titel;
   const beschreibung = document.createElement("span");
   beschreibung.textContent = text;
-  kasten.append(ueberschrift, beschreibung, eintragsListe(eintraege));
+  kasten.append(titelMitSymbol("strong", bild, titel), beschreibung, eintragsListe(eintraege));
   return kasten;
 }
 
@@ -2725,7 +2706,7 @@ function mailHeuteKasten() {
   }
   if (zeilen.length === 0) zeilen.push("Keine Termine heute");
 
-  return infoKasten("📬 Heute laut Mail · Stand " + code.erstellt.slice(11, 16), wetterText(code.wetter), zeilen);
+  return infoKasten("Heute laut Mail · Stand " + code.erstellt.slice(11, 16), wetterText(code.wetter), zeilen, "brief");
 }
 
 // Kasten „Morgen laut Mail“ (Abend-Code, der sich auf morgen bezieht)
@@ -2745,518 +2726,10 @@ function mailMorgenKasten() {
   }
   if (zeilen.length === 0) zeilen.push("Keine Termine morgen");
 
-  return infoKasten("🌙 Morgen laut Mail · Stand " + code.erstellt.slice(11, 16), wetterText(code.wetter), zeilen);
+  return infoKasten("Morgen laut Mail · Stand " + code.erstellt.slice(11, 16), wetterText(code.wetter), zeilen, "brief");
 }
 
-// --- Körperdaten (Garmin, kommt fertig ausgewertet im Mail-Code mit) ---
-
-// Die Mail rechnet Ampel, Fazit und Hinweise aus. Die App zeigt sie nur an.
-const AMPEL_EMOJI = { gruen: "🟢", gelb: "🟡", rot: "🔴" };
-const HRV_STATUS = { BALANCED: "ausgeglichen", UNBALANCED: "unausgeglichen", LOW: "niedrig", POOR: "schlecht" };
-const READINESS_STUFE = { PRIME: "top", HIGH: "hoch", MODERATE: "mittel", LOW: "niedrig", POOR: "schlecht" };
-
-// Zahl mit deutschem Komma; fehlt der Wert, kommt null zurück
-function zahlText(wert, stellen) {
-  if (typeof wert !== "number") return null;
-  return wert.toFixed(stellen || 0).replace(".", ",");
-}
-
-// Pfeil im Vergleich zum eigenen 7-Tage-Schnitt: ↑ deutlich höher, ↓ deutlich niedriger, → etwa gleich
-function vergleichsPfeil(wert, schnitt, spielraum) {
-  if (typeof wert !== "number" || typeof schnitt !== "number") return "";
-  if (wert > schnitt + spielraum) return " ↑";
-  if (wert < schnitt - spielraum) return " ↓";
-  return " →";
-}
-
-// Nimmt nur die Teile, die einen Wert haben, und verbindet sie mit „ · “
-function verbinde(teile) {
-  return teile.filter(Boolean).join(" · ");
-}
-
-// Der jüngste Körperdaten-Block aus Morgen-, Abend-Code oder automatisch geholt (morgens fehlt er oft,
-// weil die Uhr noch nicht synchronisiert hat). Älter als gestern: nicht mehr zeigen.
-function neuesteKoerperdaten() {
-  const mail = laden("mail-daten", {});
-  const bloecke = [mail.morgen, mail.abend, mail.auto]
-    .filter(function (code) { return code && code.koerper; })
-    .map(function (code) { return { koerper: code.koerper, erstellt: code.erstellt }; });
-  bloecke.sort(function (a, b) { return a.erstellt < b.erstellt ? 1 : -1; });
-  const neuester = bloecke[0];
-  if (!neuester || neuester.koerper.datum < verschiebeTag(heute(), -1)) return null;
-  return neuester;
-}
-
-// Schmaler Kasten auf „Heute“: Ampel und ein Satz. Ein Tipp öffnet den Reiter „Body“.
-function koerperKasten() {
-  const neueste = neuesteKoerperdaten();
-  if (!neueste) return null;
-  const k = neueste.koerper;
-  const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
-  const kasten = infoKasten((k.schlaf_fehlt ? "⏳" : AMPEL_EMOJI[k.ampel] || "🫀") + " Body · " + stand, k.fazit || "", (k.hinweise || []).slice(0, 2));
-  kasten.classList.add("antippbar");
-  kasten.addEventListener("click", function () {
-    zeigeBereich("body");
-  });
-  return kasten;
-}
-
-// ===== Reiter „Body“: Körperdaten mit Verlauf =====
-// Die Werte kommen fertig aus der automatisch geholten Datei (mail-daten.auto):
-// "koerper" = heutige Einschätzung, "verlauf" = Tageswerte der letzten 60 Tage.
-// Diagramme zeichnet die App selbst als SVG (kleine Zeichenanweisungen, keine Bibliothek).
-
-// Jede Kennzahl: Feld im Verlauf, Name, Einheit, Nachkommastellen, Farbe (CSS-Variable),
-// Diagrammart und ob „höher“ gut oder schlecht ist (für den Pfeil-Text)
-// Optional: "feldUnten" = zweiter Wert für eine Spanne (Body Battery: tiefster bis höchster Wert),
-// "skala" = feste Achse (z. B. 0–100), "stufen" = Bewertung wie in Garmin Connect.
-const BODY_KENNZAHLEN = [
-  { feld: "schlaf_h", name: "Schlaf", einheit: "h", stellen: 1, farbe: "--body-schlaf", art: "balken", hoeherGut: true },
-  { feld: "schlaf_score", name: "Sleep Score", einheit: "", stellen: 0, farbe: "--body-schlaf", art: "balken", hoeherGut: true,
-    skala: [0, 100], stufen: [[90, "Ausgezeichnet"], [80, "Gut"], [60, "Mittelmäßig"], [0, "Schlecht"]] },
-  { feld: "body_battery_max", feldUnten: "body_battery_min", name: "Body Battery", einheit: "", stellen: 0,
-    farbe: "--body-battery", art: "spanne", hoeherGut: true, skala: [0, 100] },
-  { feld: "hrv_nacht_ms", name: "HRV", einheit: "ms", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: true },
-  { feld: "ruhepuls", name: "Ruhepuls", einheit: "bpm", stellen: 0, farbe: "--body-puls", art: "linie", hoeherGut: false },
-  { feld: "readiness", name: "Readiness", einheit: "", stellen: 0, farbe: "--body-readiness", art: "balken", hoeherGut: true },
-  { feld: "stress_avg", name: "Stress", einheit: "", stellen: 0, farbe: "--body-stress", art: "balken", hoeherGut: false },
-  { feld: "schritte", name: "Schritte", einheit: "", stellen: 0, farbe: "--body-schritte", art: "balken", hoeherGut: true },
-  { feld: "vo2max", name: "VO2max", einheit: "", stellen: 1, farbe: "--body-vo2", art: "linie", hoeherGut: true },
-  { feld: "atmung_schlaf", name: "Atmung", einheit: "/min", stellen: 1, farbe: "--body-readiness", art: "linie", hoeherGut: null },
-  { feld: "spo2_schlaf", name: "SpO2", einheit: "%", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: null }
-];
-
-// Bewertungswort zu einem Wert, z. B. Sleep Score 81 → "Gut"
-function bodyStufe(kennzahl, wert) {
-  if (!kennzahl.stufen) return "";
-  const stufe = kennzahl.stufen.find(function (s) { return wert >= s[0]; });
-  return stufe ? stufe[1] : "";
-}
-
-// Text für einen Tageswert: "81 (Gut)" oder bei einer Spanne "30 bis 85"
-function bodyWertText(kennzahl, p) {
-  const einheit = kennzahl.einheit ? " " + kennzahl.einheit : "";
-  if (typeof p.unten === "number") return bodyZahl(p.unten, kennzahl.stellen) + " bis " + bodyZahl(p.wert, kennzahl.stellen) + einheit;
-  const stufe = bodyStufe(kennzahl, p.wert);
-  return bodyZahl(p.wert, kennzahl.stellen) + einheit + (stufe ? " (" + stufe + ")" : "");
-}
-
-const BODY_ZEITRAEUME = [7, 30, 60];
-let bodyTage = 30;            // gewählter Zeitraum
-let bodyAuswahl = "schlaf_h"; // welche Kennzahl groß gezeigt wird
-
-// Kurzes Datum für Achsen: "2026-12-07" → "07.12."
-function achsenDatum(datum) {
-  return datum.slice(8, 10) + "." + datum.slice(5, 7) + ".";
-}
-
-// Zahl mit Tausenderpunkt und deutschem Komma
-function bodyZahl(wert, stellen) {
-  if (typeof wert !== "number") return "–";
-  return wert.toLocaleString("de-DE", { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
-}
-
-function svgElement(name, eigenschaften) {
-  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const schluessel in eigenschaften) el.setAttribute(schluessel, eigenschaften[schluessel]);
-  return el;
-}
-
-// Kleine Linie ohne Achsen (für die Kacheln)
-function miniLinie(punkte, farbe) {
-  const svg = svgElement("svg", { viewBox: "0 0 100 28", class: "body-mini", "aria-hidden": "true", preserveAspectRatio: "none" });
-  if (punkte.length < 2) return svg;
-  const werte = punkte.map(function (p) { return p.wert; });
-  const min = Math.min(...werte);
-  const max = Math.max(...werte);
-  const spanne = max - min || 1;
-  const pfad = punkte.map(function (p, i) {
-    const x = (i / (punkte.length - 1)) * 100;
-    const y = 25 - ((p.wert - min) / spanne) * 22;
-    return (i === 0 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1);
-  }).join(" ");
-  svg.append(svgElement("path", { d: pfad, fill: "none", stroke: "var(" + farbe + ")", "stroke-width": 2,
-    "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
-  return svg;
-}
-
-// Großes Diagramm: Balken oder Linie, gestrichelte Linie = Durchschnitt.
-// Antippen (oder mit dem Finger darüberfahren) zeigt den Wert des Tages oben an.
-function grossesDiagramm(punkte, kennzahl) {
-  const huelle = document.createElement("div");
-  huelle.className = "body-diagramm";
-  const anzeige = document.createElement("div");
-  anzeige.className = "body-diagramm-wert";
-  huelle.append(anzeige);
-
-  const breite = 340, hoehe = 170, links = 6, rechts = 40, oben = 10, unten = 22;
-  const svg = svgElement("svg", { viewBox: "0 0 " + breite + " " + hoehe, role: "img",
-    "aria-label": kennzahl.name + ", Verlauf der letzten " + bodyTage + " Tage" });
-  huelle.append(svg);
-
-  if (punkte.length === 0) {
-    anzeige.textContent = "Noch keine Werte in diesem Zeitraum.";
-    return huelle;
-  }
-
-  const werte = punkte.map(function (p) { return p.wert; });
-  const schnitt = werte.reduce(function (a, b) { return a + b; }, 0) / werte.length;
-  // Balken starten bei 0, Linien nutzen den Bereich der Werte (mit etwas Luft)
-  let min = kennzahl.art === "linie" ? Math.min(...werte) : 0;
-  let max = Math.max(...werte);
-  if (kennzahl.skala) {
-    min = kennzahl.skala[0];
-    max = kennzahl.skala[1];
-  } else if (kennzahl.art === "linie") {
-    const luft = (max - min) * 0.15 || 1;
-    min -= luft;
-    max += luft;
-  }
-  const spanne = max - min || 1;
-  const plotBreite = breite - links - rechts;
-  const plotHoehe = hoehe - oben - unten;
-  const yVon = function (wert) { return oben + plotHoehe - ((wert - min) / spanne) * plotHoehe; };
-
-  // Zeitachse: jeder Kalendertag hat seinen Platz, auch wenn ein Wert fehlt
-  const ersterTag = verschiebeTag(heute(), -(bodyTage - 1));
-  const tagIndex = function (datum) {
-    return Math.round((new Date(datum + "T00:00") - new Date(ersterTag + "T00:00")) / 86400000);
-  };
-  const schritt = plotBreite / bodyTage;
-  const xVon = function (datum) { return links + tagIndex(datum) * schritt + schritt / 2; };
-
-  // Hilfslinien: oben, Mitte, unten (zurückhaltend)
-  for (const wert of [max, (max + min) / 2, min]) {
-    const y = yVon(wert);
-    svg.append(svgElement("line", { x1: links, x2: breite - rechts, y1: y, y2: y, class: "body-gitter" }));
-    const text = svgElement("text", { x: breite - rechts + 6, y: y + 4, class: "body-achse" });
-    text.textContent = bodyZahl(wert, kennzahl.stellen > 0 && spanne < 10 ? 1 : 0);
-    svg.append(text);
-  }
-
-  // Datum unten: erster Tag, Mitte, heute
-  const achsenTage = [[ersterTag, "start"], [verschiebeTag(ersterTag, Math.floor(bodyTage / 2)), "middle"], [heute(), "end"]];
-  for (const [datum, anker] of achsenTage) {
-    // erster Tag linksbündig, letzter rechtsbündig, damit nichts abgeschnitten wird
-    const x = anker === "start" ? links : anker === "end" ? breite - rechts : xVon(datum);
-    const text = svgElement("text", { x: x, y: hoehe - 4, class: "body-achse", "text-anchor": anker });
-    text.textContent = achsenDatum(datum);
-    svg.append(text);
-  }
-
-  const farbe = "var(" + kennzahl.farbe + ")";
-  if (kennzahl.art === "spanne") {
-    // Spanne: Balken schwebt vom tiefsten bis zum höchsten Wert des Tages, rundum abgerundet
-    const balkenBreite = Math.max(2, Math.min(14, schritt - 2));
-    for (const p of punkte) {
-      const y = yVon(p.wert);
-      const h = Math.max(2, yVon(typeof p.unten === "number" ? p.unten : min) - y);
-      svg.append(svgElement("rect", { x: xVon(p.datum) - balkenBreite / 2, y: y, width: balkenBreite, height: h,
-        rx: Math.min(4, balkenBreite / 2), fill: farbe }));
-    }
-  } else if (kennzahl.art === "balken") {
-    const balkenBreite = Math.max(2, schritt - 2); // 2 px Abstand zwischen den Balken
-    for (const p of punkte) {
-      const y = yVon(p.wert);
-      const h = Math.max(1, yVon(min) - y);
-      // oben abgerundet, unten gerade auf der Grundlinie
-      const r = Math.min(4, balkenBreite / 2, h);
-      const x = xVon(p.datum) - balkenBreite / 2;
-      const d = "M" + x + " " + (y + h) + " V" + (y + r) + " Q" + x + " " + y + " " + (x + r) + " " + y +
-        " H" + (x + balkenBreite - r) + " Q" + (x + balkenBreite) + " " + y + " " + (x + balkenBreite) + " " + (y + r) +
-        " V" + (y + h) + " Z";
-      svg.append(svgElement("path", { d: d, fill: farbe }));
-    }
-  } else {
-    const pfad = punkte.map(function (p, i) {
-      return (i === 0 ? "M" : "L") + xVon(p.datum).toFixed(1) + " " + yVon(p.wert).toFixed(1);
-    }).join(" ");
-    svg.append(svgElement("path", { d: pfad, fill: "none", stroke: farbe, "stroke-width": 2,
-      "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    const letzter = punkte[punkte.length - 1];
-    svg.append(svgElement("circle", { cx: xVon(letzter.datum), cy: yVon(letzter.wert), r: 4, fill: farbe, class: "body-punkt" }));
-  }
-
-  // Durchschnitt als gestrichelte Linie
-  const ySchnitt = yVon(schnitt);
-  svg.append(svgElement("line", { x1: links, x2: breite - rechts, y1: ySchnitt, y2: ySchnitt, class: "body-schnitt" }));
-
-  // Markierung für den angetippten Tag
-  const markierung = svgElement("line", { y1: oben, y2: oben + plotHoehe, class: "body-markierung", visibility: "hidden" });
-  svg.append(markierung);
-
-  let standardText = "Ø " + bodyZahl(schnitt, kennzahl.stellen) + " " + kennzahl.einheit + " in " + bodyTage + " Tagen";
-  if (kennzahl.art === "spanne") {
-    // bei der Spanne beide Durchschnitte nennen: wie voll morgens, wie leer abends
-    const unten = punkte.filter(function (p) { return typeof p.unten === "number"; }).map(function (p) { return p.unten; });
-    const schnittUnten = unten.length ? unten.reduce(function (a, b) { return a + b; }, 0) / unten.length : null;
-    standardText = "Ø höchster Wert " + bodyZahl(schnitt, 0) +
-      (schnittUnten === null ? "" : ", Ø tiefster " + bodyZahl(schnittUnten, 0)) + " in " + bodyTage + " Tagen";
-  }
-  anzeige.textContent = standardText;
-
-  // Finger/Maus: nächstgelegenen Tag suchen und seinen Wert zeigen
-  function zeigeTag(ereignis) {
-    const rahmen = svg.getBoundingClientRect();
-    const x = (ereignis.clientX - rahmen.left) / rahmen.width * breite;
-    let naechster = punkte[0];
-    for (const p of punkte) {
-      if (Math.abs(xVon(p.datum) - x) < Math.abs(xVon(naechster.datum) - x)) naechster = p;
-    }
-    markierung.setAttribute("x1", xVon(naechster.datum));
-    markierung.setAttribute("x2", xVon(naechster.datum));
-    markierung.setAttribute("visibility", "visible");
-    anzeige.textContent = kurzesDatum(naechster.datum) + ": " + bodyWertText(kennzahl, naechster);
-  }
-  svg.addEventListener("pointerdown", zeigeTag);
-  svg.addEventListener("pointermove", function (ereignis) {
-    if (ereignis.pointerType === "mouse" || ereignis.buttons > 0) zeigeTag(ereignis);
-  });
-  svg.addEventListener("pointerleave", function () {
-    markierung.setAttribute("visibility", "hidden");
-    anzeige.textContent = standardText;
-  });
-  return huelle;
-}
-
-// Werte einer Kennzahl im gewählten Zeitraum
-// (mit feldUnten zusätzlich der untere Wert einer Spanne)
-function bodyPunkte(verlauf, feld, tage, feldUnten) {
-  const ab = verschiebeTag(heute(), -(tage - 1));
-  return verlauf
-    .filter(function (t) { return t.datum >= ab && typeof t[feld] === "number"; })
-    .map(function (t) {
-      const punkt = { datum: t.datum, wert: t[feld] };
-      if (feldUnten && typeof t[feldUnten] === "number") punkt.unten = t[feldUnten];
-      return punkt;
-    });
-}
-
-// Eine Kachel: Name, heutiger (bzw. letzter) Wert, Vergleich zum Schnitt, kleine Linie
-function bodyKachel(kennzahl, verlauf) {
-  const punkte = bodyPunkte(verlauf, kennzahl.feld, bodyTage, kennzahl.feldUnten);
-  if (punkte.length === 0) return null;
-  const letzter = punkte[punkte.length - 1];
-  const vorher = punkte.slice(0, -1).map(function (p) { return p.wert; });
-  const schnitt = vorher.length ? vorher.reduce(function (a, b) { return a + b; }, 0) / vorher.length : null;
-
-  const kachel = document.createElement("button");
-  kachel.className = "body-kachel" + (kennzahl.feld === bodyAuswahl ? " aktiv" : "");
-  kachel.style.setProperty("--kachel-farbe", "var(" + kennzahl.farbe + ")");
-
-  const name = document.createElement("span");
-  name.className = "body-kachel-name";
-  name.textContent = kennzahl.name;
-  const wert = document.createElement("span");
-  wert.className = "body-kachel-wert";
-  wert.textContent = bodyZahl(letzter.wert, kennzahl.stellen);
-  const einheit = document.createElement("small");
-  einheit.textContent = kennzahl.einheit ? " " + kennzahl.einheit : "";
-  wert.append(einheit);
-  const vergleich = document.createElement("span");
-  vergleich.className = "body-kachel-vergleich";
-  // Zusatz unter dem Wert: Bewertung (Sleep Score) oder Tiefstwert (Body Battery)
-  const stufe = bodyStufe(kennzahl, letzter.wert);
-  const zusatz = typeof letzter.unten === "number" ? "tief " + bodyZahl(letzter.unten, 0) + " · " : stufe ? stufe + " · " : "";
-  vergleich.textContent = (letzter.datum === heute() ? "" : kurzesDatum(letzter.datum) + " · ") + zusatz +
-    (schnitt === null ? "" : "Ø " + bodyZahl(schnitt, kennzahl.stellen) + vergleichsPfeil(letzter.wert, schnitt, Math.abs(schnitt) * 0.05));
-  kachel.append(name, wert, vergleich, miniLinie(punkte, kennzahl.farbe));
-
-  kachel.addEventListener("click", function () {
-    bodyAuswahl = kennzahl.feld;
-    zeigeBody();
-    document.getElementById("body-detail").scrollIntoView({ behavior: scrollArt(), block: "start" });
-  });
-  return kachel;
-}
-
-// Schlafphasen der letzten Nacht als ein geteilter Balken (Tief, REM, Leicht, Wach)
-function schlafPhasen(tag) {
-  if (!tag || typeof tag.schlaf_h !== "number" || typeof tag.schlaf_tief_min !== "number") return null;
-  const tief = tag.schlaf_tief_min, rem = tag.schlaf_rem_min || 0, wach = tag.schlaf_wach_min || 0;
-  const leicht = Math.max(0, Math.round(tag.schlaf_h * 60) - tief - rem);
-  const phasen = [["Tief", tief, "tief"], ["REM", rem, "rem"], ["Leicht", leicht, "leicht"], ["Wach", wach, "wach"]];
-  const gesamt = phasen.reduce(function (summe, p) { return summe + p[1]; }, 0) || 1;
-
-  const karte = document.createElement("div");
-  karte.className = "body-karte";
-  const titel = document.createElement("h3");
-  titel.textContent = "Schlafphasen letzte Nacht" +
-    (typeof tag.schlaf_score === "number" ? " · Sleep Score " + tag.schlaf_score : "");
-  const balken = document.createElement("div");
-  balken.className = "body-phasen";
-  const legende = document.createElement("div");
-  legende.className = "body-legende";
-  for (const [name, minuten, klasse] of phasen) {
-    if (minuten <= 0) continue;
-    const teil = document.createElement("span");
-    teil.className = "phase-" + klasse;
-    teil.style.flexGrow = minuten;
-    balken.append(teil);
-    const eintrag = document.createElement("span");
-    const punkt = document.createElement("i");
-    punkt.className = "phase-" + klasse;
-    eintrag.append(punkt, name + " " + Math.floor(minuten / 60) + ":" + String(minuten % 60).padStart(2, "0") +
-      " (" + Math.round(minuten / gesamt * 100) + " %)");
-    legende.append(eintrag);
-  }
-  karte.append(titel, balken, legende);
-  return karte;
-}
-
-// Kleine Karte mit Zeilen „Name … Wert“
-function bodyListe(titelText, zeilen) {
-  zeilen = zeilen.filter(function (z) { return z[1]; });
-  if (zeilen.length === 0) return null;
-  const karte = document.createElement("div");
-  karte.className = "body-karte";
-  const titel = document.createElement("h3");
-  titel.textContent = titelText;
-  karte.append(titel);
-  for (const [name, wert] of zeilen) {
-    const zeile = document.createElement("div");
-    zeile.className = "body-zeile";
-    const links = document.createElement("span");
-    links.textContent = name;
-    const rechts = document.createElement("strong");
-    rechts.textContent = wert;
-    zeile.append(links, rechts);
-    karte.append(zeile);
-  }
-  return karte;
-}
-
-function zeigeBody() {
-  const inhalt = document.getElementById("body-inhalt");
-  inhalt.innerHTML = "";
-  const auto = laden("mail-daten", {}).auto;
-  const verlauf = (auto && auto.verlauf) || [];
-  const neueste = neuesteKoerperdaten();
-  const k = neueste ? neueste.koerper : null;
-
-  document.getElementById("body-stand").textContent = auto
-    ? "Garmin, Stand " + kurzesDatum(auto.erstellt.slice(0, 10)) + " " + auto.erstellt.slice(11, 16) + " Uhr"
-    : "";
-
-  if (!k && verlauf.length === 0) {
-    const leer = document.createElement("p");
-    leer.className = "hinweis";
-    leer.textContent = "Noch keine Körperdaten. Sie kommen automatisch, sobald unter Einstellungen → „Automatisch laden“ dein Schlüssel gespeichert ist.";
-    inhalt.append(leer);
-    return;
-  }
-
-  // 1. Heute: Ampel, Fazit, Hinweise
-  if (k) {
-    const karte = document.createElement("div");
-    karte.className = "body-karte body-heute ampel-" + (k.ampel || "keine");
-    const titel = document.createElement("strong");
-    titel.textContent = (k.schlaf_fehlt ? "⏳" : AMPEL_EMOJI[k.ampel] || "🫀") + " " + (k.fazit || "");
-    karte.append(titel, eintragsListe(k.hinweise || []));
-    inhalt.append(karte);
-  }
-
-  // 2. Zeitraum wählen
-  const segment = document.createElement("div");
-  segment.className = "segment body-zeitraum";
-  for (const tage of BODY_ZEITRAEUME) {
-    const knopf = document.createElement("button");
-    knopf.textContent = tage + " T";
-    knopf.classList.toggle("aktiv", tage === bodyTage);
-    knopf.addEventListener("click", function () {
-      bodyTage = tage;
-      zeigeBody();
-    });
-    segment.append(knopf);
-  }
-  inhalt.append(segment);
-
-  // 3. Kacheln
-  const raster = document.createElement("div");
-  raster.className = "body-raster";
-  const sichtbare = [];
-  for (const kennzahl of BODY_KENNZAHLEN) {
-    const kachel = bodyKachel(kennzahl, verlauf);
-    if (kachel) {
-      raster.append(kachel);
-      sichtbare.push(kennzahl);
-    }
-  }
-  inhalt.append(raster);
-
-  // 4. Großes Diagramm der gewählten Kennzahl
-  const gewaehlt = sichtbare.find(function (z) { return z.feld === bodyAuswahl; }) || sichtbare[0];
-  if (gewaehlt) {
-    bodyAuswahl = gewaehlt.feld;
-    const karte = document.createElement("div");
-    karte.className = "body-karte";
-    karte.id = "body-detail";
-    const titel = document.createElement("h3");
-    titel.textContent = gewaehlt.name + (gewaehlt.einheit ? " (" + gewaehlt.einheit + ")" : "");
-    karte.append(titel, grossesDiagramm(bodyPunkte(verlauf, gewaehlt.feld, bodyTage, gewaehlt.feldUnten), gewaehlt));
-    inhalt.append(karte);
-  }
-
-  // 5. Schlafphasen der letzten Nacht
-  const letzteNacht = verlauf.length ? verlauf[verlauf.length - 1] : null;
-  const phasen = schlafPhasen(letzteNacht);
-  if (phasen) inhalt.append(phasen);
-
-  // 6. Fitness und Belastung (ändern sich langsam)
-  if (k) {
-    const f = k.fitness || {};
-    const fitness = bodyListe("Fitness", [
-      ["VO2max", zahlText(f.vo2max, 1) && zahlText(f.vo2max, 1) +
-        (f.vo2max_trend ? " (" + (f.vo2max_trend > 0 ? "+" : "") + zahlText(f.vo2max_trend, 1) + " in 4 Wo.)" : "")],
-      ["Fitnessalter", zahlText(f.fitnessalter)],
-      ["Trainingsstatus", f.trainingsstatus_text],
-      ["Belastung akut / gewohnt", zahlText(f.belastung_akut) && f.belastung_akut + " / " + (f.belastung_chronisch ?? "–")],
-      ["Verhältnis (gut 0,8–1,3)", zahlText(f.belastung_verhaeltnis, 1)]
-    ]);
-    if (fitness) inhalt.append(fitness);
-
-    const b = k.bewegung || {};
-    const bewegung = bodyListe("Bewegung", [
-      ["Intensitätsminuten diese Woche", zahlText(b.intensitaet_woche) && b.intensitaet_woche + " von " + (b.ziel || 150)],
-      ["Schritte gestern", zahlText(b.schritte_gestern) && bodyZahl(b.schritte_gestern, 0)]
-    ]);
-    if (bewegung) inhalt.append(bewegung);
-  }
-
-  // 7. Sport-Einheiten dieser Woche
-  const montag = montagVon(heute());
-  const einheiten = ((auto && auto.strava) || []).filter(function (e) { return e.datum >= montag; });
-  if (einheiten.length > 0) {
-    const sport = bodyListe("Sport diese Woche", einheiten.map(function (e) {
-      return [kurzesDatum(e.datum) + " · " + e.typ, e.minuten + " min" + (e.km ? " · " + deutscheZahl(e.km) + " km" : "")];
-    }));
-    inhalt.append(sport);
-  }
-
-  const hinweis = document.createElement("p");
-  hinweis.className = "hinweis body-fuss";
-  hinweis.textContent = "Antippen einer Kachel zeigt ihren Verlauf. Gestrichelt: dein Durchschnitt im Zeitraum. " +
-    "Hinweise aus deinen eigenen Werten, keine medizinische Beratung.";
-  inhalt.append(hinweis);
-}
-
-// Knopf im Body-Reiter: sofort neu holen, ohne Wartezeit
-document.getElementById("body-aktualisieren").addEventListener("click", async function () {
-  const stand = document.getElementById("body-stand");
-  stand.textContent = "Lade …";
-  try {
-    await holeAutoDaten(true);
-    speichern("auto-fehler", "");
-    zeigeHabits();
-    zeigeHeute();
-  } catch (fehler) {
-    speichern("auto-fehler", fehler.message);
-  }
-  zeigeBody();
-  beendeKoerperLaden();
-  const fehler = laden("auto-fehler", "");
-  if (fehler) stand.textContent = fehler;
-});
+// Alles rund um den Reiter „Body“ steht in body.js.
 
 // --- Automatisch laden (Variante B) ---
 // Der GitHub-Workflow im privaten Repo garmin-sync legt mehrmals am Tag data/app.json ab
@@ -3478,7 +2951,7 @@ document.getElementById("mailcode-uebernehmen").addEventListener("click", functi
     if (text.trim() === "") {
       hinweis = "Das Feld ist leer. Erst den Code aus der Mail kopieren und hier einfügen.";
     } else if (!text.includes("TAGESAPP1.")) {
-      hinweis = "Kein App-Code gefunden. Er beginnt mit „TAGESAPP1.“ und steht ganz unten in der Mail unter „📲 APP-CODE“.";
+      hinweis = "Kein App-Code gefunden. Er beginnt mit „TAGESAPP1.“ und steht ganz unten in der Mail unter „APP-CODE“.";
     } else {
       hinweis = "Der Code ist unvollständig (" + text.length + " Zeichen eingefügt). Bitte die ganze Zeile ab „TAGESAPP1.“ kopieren.";
     }
@@ -3517,7 +2990,8 @@ function zeigeHeute() {
     gelesen ? "Heute gelesen" : "Noch nicht gelesen",
     [],
     "tagebuch",
-    gelesen
+    gelesen,
+    "sonne"
   ));
 
   // 2. Habits: grün, sobald die Mindestanforderungen erfüllt sind. Alle anderen Habits
@@ -3534,7 +3008,8 @@ function zeigeHeute() {
       (happy === undefined ? "" : " · Happy: " + deutscheZahl(happy)),
     mindestOffen.map(function (h) { return tagHabits[h.id] === "/" ? h.name + " (½)" : h.name; }),
     "habits",
-    mindestOffen.length === 0
+    mindestOffen.length === 0,
+    "habits"
   ));
 
   // 2b. Gym: wenn heute trainiert wurde, oder wenn das Wochenziel noch nicht erreicht ist
@@ -3554,7 +3029,8 @@ function zeigeHeute() {
         : "Noch nicht eingetragen · diese Woche " + gymDieseWoche + " von " + gymProWoche(),
       [],
       "gym",
-      trainiert
+      trainiert,
+      "hantel"
     ));
   }
 
@@ -3570,7 +3046,8 @@ function zeigeHeute() {
     "Geleistet: " + anzahlFuerMich + " (Ziel: mind. " + TAGEBUCH_MIN_GELEISTET + ") · Dankbar: " + anzahlDankbar,
     [],
     "tagebuch",
-    anzahlFuerMich >= TAGEBUCH_MIN_GELEISTET
+    anzahlFuerMich >= TAGEBUCH_MIN_GELEISTET,
+    "buch"
   ));
 
   // 4. Sport diese Woche
@@ -3708,7 +3185,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v26";
+const APP_VERSION = "v27";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3738,7 +3215,7 @@ const aktualisierenBalken = fortschrittsKnopf(document.getElementById("app-aktua
 document.getElementById("app-aktualisieren").addEventListener("click", function () {
   if (aktualisierenBalken.laeuft) return; // Doppelklicks gesperrt
   const meldung = document.getElementById("app-aktualisieren-meldung");
-  const dateien = ["index.html", "style.css", "bewegung.js", "klimmzug.js", "app.js", "service-worker.js", "manifest.json"];
+  const dateien = ["index.html", "style.css", "bewegung.js", "klimmzug.js", "symbole.js", "body.js", "app.js", "service-worker.js", "manifest.json"];
   const schritte = dateien.length + 2; // + Service Worker abmelden + Lager leeren
   let erledigt = 0;
   let abgebrochen = false; // Nachzügler eines gescheiterten Versuchs dürfen nichts mehr anzeigen

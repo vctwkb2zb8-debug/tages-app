@@ -156,9 +156,13 @@
 
   <!-- Body: Körperdaten von der Garmin-Uhr mit Verlauf (füllt app.js aus der automatisch geholten Datei) -->
   <section id="body">
-    <h2>Body</h2>
+    <div class="kopfzeile">
+      <h2>Body</h2>
+      <button id="body-aktualisieren" class="symbolknopf" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 5.700M20 4v7h-7"/></svg>
+      </button>
+    </div>
     <p id="body-stand" class="hinweis"></p>
-    <button id="body-aktualisieren" class="nebenknopf">Jetzt aktualisieren</button>
     <div class="lade-huelle"><div id="body-inhalt"></div></div>
   </section>
 
@@ -329,6 +333,8 @@
   <!-- Das JavaScript kommt ganz ans Ende, damit die Bereiche schon geladen sind -->
   <script src="bewegung.js"></script>
   <script src="klimmzug.js"></script>
+  <script src="symbole.js"></script>
+  <script src="body.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -508,6 +508,8 @@ nav button.aktiv {
 }
 
 .heute-kasten strong {
+  grid-column: 1;
+  gap: 10px;
   font-size: 17px;
   font-weight: 500;
 }
@@ -532,15 +534,10 @@ nav button.aktiv {
   display: none;
 }
 
-.heute-kasten li::before {
-  content: "– ";
-  color: var(--text-blass);
-}
-
 /* Status rechts: leerer Ring = offen, gefüllter Kreis mit Haken = erledigt */
 .status {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1;                 /* neben dem Titel */
   align-self: center;
   width: 22px;
   height: 22px;
@@ -566,10 +563,6 @@ nav button.aktiv {
 
 /* Neutrale Kästen (Schlafenszeit): ohne Status, mit Eingabefeld */
 .heute-kasten.neutral {
-  display: block;
-}
-
-.heute-kasten.neutral strong {
   display: block;
 }
 
@@ -1434,22 +1427,13 @@ nav button.aktiv {
 }
 
 
-/* ===== Startseite: Kästen wie früher, mit Emojis ===== */
+/* ===== Startseite: Kästen als Karten ===== */
 .heute-kasten {
-  display: block;
   background: var(--flaeche);
   border: 1px solid var(--rand);
-  border-radius: var(--radius);
+  border-radius: 18px;
   padding: 14px 16px;
   margin-bottom: 10px;
-}
-
-.heute-kasten strong {
-  display: block;
-}
-
-.heute-kasten .status {
-  display: none;
 }
 
 /* Erledigt: Rand und leichte Tönung im Akzent */
@@ -1668,91 +1652,169 @@ nav button.aktiv {
 .body-karte {
   background: var(--flaeche);
   border: 1px solid var(--rand);
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 16px;
   margin-bottom: 12px;
 }
 
+/* Überschrift mit Piktogramm davor (auf „Heute“ und in „Body“) */
+.mit-symbol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mit-symbol .symbol {
+  flex: none;
+  color: var(--kachel-farbe, var(--text-leise));
+}
+
 .body-karte h3 {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
+}
+
+/* ----- Einschätzung für heute: Zeichen im Kreis, Fazit, Hinweise ----- */
+:root {
+  --ampel-gruen: #0ca30c;
+  --ampel-gelb: #fab219;
+  --ampel-rot: #e0544f;
+}
+
+.ampel-gruen { --ampel: var(--ampel-gruen); }
+.ampel-gelb { --ampel: var(--ampel-gelb); }
+.ampel-rot { --ampel: var(--ampel-rot); }
+
+.body-heute {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.body-ampel {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--ampel, var(--text-leise));
+  background: color-mix(in srgb, var(--ampel, var(--text-leise)) 16%, transparent);
+}
+
+.body-ampel .symbol {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
 }
 
 .body-heute strong {
-  display: block;
   font-size: 17px;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .body-heute ul {
+  grid-column: 1 / -1;
   list-style: none;
   padding: 0;
-  margin: 8px 0 0;
+  margin: 12px 0 0;
   color: var(--text-leise);
   font-size: 14px;
 }
 
-.body-heute li + li {
-  margin-top: 4px;
+.body-heute ul:empty {
+  display: none;
+}
+
+.body-heute li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rand);
+}
+
+.body-heute li:last-child {
+  padding-bottom: 0;
+}
+
+/* Auf „Heute“ trägt der Body-Kasten die Ampelfarbe im Symbol */
+.heute-kasten[class*="ampel-"] .mit-symbol .symbol {
+  color: var(--ampel, var(--text-leise));
 }
 
 .body-zeitraum {
   margin: 4px 0 12px;
 }
 
-/* Zwei Kacheln nebeneinander, wie in der Health-App */
+/* ----- Kacheln: immer zwei nebeneinander, darunter jeweils eine Klappe ----- */
 .body-raster {
+  margin-bottom: 12px;
+}
+
+.body-paar {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-top: 10px;
 }
 
 .body-kachel {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   text-align: left;
+  min-width: 0;
   background: var(--flaeche);
   border: 1px solid var(--rand);
-  border-radius: 16px;
-  padding: 12px 12px 8px;
-  min-height: 118px;
+  border-radius: 18px;
+  padding: 14px 12px 10px;
+  min-height: 124px;
   color: var(--text);
+}
+
+button.body-kachel {
+  transition: transform 0.15s ease-out, border-color 0.3s;
 }
 
 .body-kachel.aktiv {
   border-color: var(--kachel-farbe);
 }
 
-/* Name mit farbigem Punkt davor */
 .body-kachel-name {
+  gap: 6px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-leise);
 }
 
-.body-kachel-name::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 6px;
-  background: var(--kachel-farbe);
+.body-kachel-name .symbol {
+  width: 16px;
+  height: 16px;
+}
+
+/* der kleine Pfeil rechts dreht sich, wenn die Kachel offen ist */
+.body-kachel-name .body-kachel-pfeil {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--text-blass);
+  transition: transform 0.45s cubic-bezier(0.45, 0.05, 0.15, 1);
+}
+
+.body-kachel.aktiv .body-kachel-pfeil {
+  transform: rotate(180deg);
 }
 
 .body-kachel-wert {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 600;
-  letter-spacing: -0.5px;
-  margin-top: 4px;
+  letter-spacing: -0.02em;
+  margin-top: 8px;
   font-variant-numeric: tabular-nums;
 }
 
 .body-kachel-wert small {
   font-size: 14px;
   font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-leise);
 }
 
@@ -1760,10 +1822,35 @@ nav button.aktiv {
   font-size: 12px;
   color: var(--text-leise);
   min-height: 15px;
+  margin-bottom: 6px;
+}
+
+/* Die Klappe: Höhe wächst von 0 auf „so hoch wie der Inhalt“ – dadurch wischt sie nach unten auf */
+.body-klappe {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  scroll-margin-bottom: 90px;    /* beim Nachscrollen über der unteren Leiste bleiben */
+  transition: grid-template-rows 0.5s cubic-bezier(0.45, 0.05, 0.15, 1), opacity 0.35s ease;
+}
+
+.body-klappe.offen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.body-klappe > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.body-klappe .body-karte {
+  margin: 10px 0 0;
 }
 
 .body-mini {
   width: 100%;
+  flex: none;
   height: 28px;
   margin-top: auto;
 }
@@ -1892,10 +1979,13 @@ nav button.aktiv {
   font-weight: 400;
 }
 
-/* Body: Knopf „Jetzt aktualisieren“ (Pfeil im Kreis wie bei „App aktualisieren“) */
-#body-aktualisieren {
-  margin: 0 0 14px;
-  --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E");
+/* Body: runder Knopf zum Aktualisieren, der Pfeil dreht sich beim Laden */
+#body-aktualisieren.dreht svg {
+  animation: drehen 0.9s linear infinite;
+}
+
+@keyframes drehen {
+  to { transform: rotate(360deg); }
 }
 
 
