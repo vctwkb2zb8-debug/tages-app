@@ -3600,7 +3600,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v20";
+const APP_VERSION = "v21";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3668,6 +3668,11 @@ document.getElementById("app-aktualisieren").addEventListener("click", function 
     aktualisierenBalken.ende(true, "Fertig ✓");
     // kurz den Erfolg zeigen, dann neu laden – aber nicht mitten ins Tippen hinein
     setTimeout(function () {
+      // Ein offenes Übungs-Formular ist noch nicht gespeichert: dann nicht neu laden
+      if (document.querySelector(".gym-edit-form")) {
+        meldung.textContent = "Geladen. Im Gym ist noch eine Übung offen: erst speichern, die neue Version startet beim nächsten Öffnen.";
+        return;
+      }
       const sofort = wennNichtGetippt(function () {
         merkeEntwurf();
         location.href = location.pathname + "?neu=" + Date.now();
