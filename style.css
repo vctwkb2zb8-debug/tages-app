@@ -362,10 +362,13 @@ section > h2,
 }
 
 
-/* Spotify: kleiner grüner Kreis rechts in der Gym-Kopfzeile */
+/* Spotify: kleiner grüner Kreis oben rechts im Gym. „fixed“ = er bleibt beim Scrollen stehen */
 .spotify-knopf {
-  position: absolute;
-  right: 0;
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 26px);
+  right: max(20px, calc((100% - 560px) / 2));
+  z-index: 6;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);  /* hebt ihn vom Inhalt darunter ab */
   width: 34px;
   height: 34px;
   border-radius: 50%;
