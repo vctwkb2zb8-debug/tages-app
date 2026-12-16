@@ -2174,36 +2174,91 @@ document.getElementById("einstellungen-knopf").addEventListener("click", functio
   zeigeBereich(this.classList.contains("fertig") ? "heute" : "einstellungen");
 });
 
-let einrollenUhr = null; // versteckt das Blatt, wenn es fertig eingerollt ist
+// Wie beim Klimmzug steuert EINE Zahl alles: x = 0 heißt zu, x = 1 heißt offen.
+// Sie hängt an einer Feder (federSchritt aus bewegung.js): sanft anfahren, sanft ankommen,
+// und wenn man mittendrin nochmal tippt, dreht sie weich um.
+const rollen = { x: 0, v: 0, ziel: 0, zeit: 0.55 };
+let rollenBild = null;  // das nächste Einzelbild
+let rollenZeit = 0;
+let rollenStart = null; // Ort des Zahnrad-Knopfs: dort kommt das Blatt heraus
 
-// offen = true: ausrollen, false: wieder einrollen. Geht auch mitten in der Bewegung.
+// offen = true: ausrollen, false: wieder einrollen
 function rolleEinstellungen(offen) {
   const blatt = document.getElementById("einstellungen");
-  const rolle = document.getElementById("einstellungen-rolle");
   const knopf = document.getElementById("einstellungen-knopf");
-  const war = blatt.classList.contains("offen");
 
   knopf.classList.toggle("fertig", offen);
   knopf.title = offen ? "Fertig" : "Einstellungen";
   knopf.setAttribute("aria-label", knopf.title);
-  if (offen === war) return;
+  if (rollen.ziel === (offen ? 1 : 0)) return;
 
-  clearTimeout(einrollenUhr);
-  if (offen) {
-    blatt.classList.remove("versteckt");
-    rolle.classList.remove("versteckt");
-    blatt.scrollTop = 0;
-    blatt.getBoundingClientRect(); // Startzustand festhalten, sonst gäbe es keine Bewegung
-  }
+  rollen.ziel = offen ? 1 : 0;
+  rollen.zeit = offen ? 0.55 : 0.42; // Sekunden: zu geht etwas flotter
   blatt.classList.toggle("offen", offen);
-  rolle.classList.toggle("offen", offen);
   blatt.style.pointerEvents = offen ? "" : "none"; // beim Einrollen trifft Tippen schon „Heute“
-  if (!offen) {
-    einrollenUhr = setTimeout(function () {
-      blatt.classList.add("versteckt");
-      rolle.classList.add("versteckt");
-    }, 500);
+  if (offen) {
+    rollenStart = knopf.getBoundingClientRect();
+    blatt.classList.remove("versteckt");
+    blatt.scrollTop = 0;
+    zeichneRollen();
   }
+  if (rollenBild === null) {
+    rollenZeit = performance.now();
+    rollenBild = requestAnimationFrame(laufeRollen);
+  }
+}
+
+function laufeRollen(jetzt) {
+  const dt = Math.min(0.05, Math.max(0, (jetzt - rollenZeit) / 1000));
+  rollenZeit = jetzt;
+  federSchritt(rollen, dt);
+  const ruht = Math.abs(rollen.x - rollen.ziel) < 0.002 && Math.abs(rollen.v) < 0.05;
+  if (ruht) { rollen.x = rollen.ziel; rollen.v = 0; }
+  zeichneRollen();
+  rollenBild = ruht ? null : requestAnimationFrame(laufeRollen);
+}
+
+// Setzt Blatt, Zahnrad und Haken passend zum aktuellen Wert
+function zeichneRollen() {
+  const blatt = document.getElementById("einstellungen");
+  const knopf = document.getElementById("einstellungen-knopf");
+  const p = Math.min(1, Math.max(0, rollen.x));
+  const rest = 1 - p;
+
+  // Das Zahnrad rollt mit und verblasst, der Haken dreht sich herein
+  const zahnrad = knopf.querySelector(".zahnrad");
+  const haken = knopf.querySelector(".haken");
+  zahnrad.style.transform = "rotate(" + 180 * p + "deg) scale(" + (1 - 0.4 * p) + ")";
+  zahnrad.style.opacity = Math.max(0, 1 - 1.6 * p);
+  haken.style.transform = "rotate(" + -90 * rest + "deg) scale(" + (0.6 + 0.4 * p) + ")";
+  haken.style.opacity = Math.max(0, 1.6 * p - 0.6);
+
+  // „Heute“ dahinter tritt zurück, solange sich das Blatt bewegt
+  const ruht = (p === 1 && rollen.ziel === 1) || (p === 0 && rollen.ziel === 0);
+  document.getElementById("heute").style.opacity = ruht ? "" : 1 - 0.65 * p;
+
+  // Ganz offen oder ganz zu: alle Zwischenwerte wieder wegnehmen
+  if (ruht) {
+    blatt.removeAttribute("style");
+    if (p === 0) blatt.classList.add("versteckt");
+    return;
+  }
+
+  // Das Blatt wächst aus dem runden Knopf heraus, bis es den Bildschirm füllt
+  const k = rollenStart;
+  const breite = document.documentElement.clientWidth;
+  const hoehe = blatt.offsetHeight;
+  blatt.style.clipPath = "inset(" +
+    k.top * rest + "px " +
+    (breite - k.right) * rest + "px " +
+    (hoehe - k.bottom) * rest + "px " +
+    k.left * rest + "px round " + 44 * Math.min(1, rest * 2.5) + "px)";
+  blatt.style.transformOrigin = (k.left + k.width / 2) + "px " + (k.top + k.height / 2) + "px";
+  blatt.style.transform = "scale(" + (0.92 + 0.08 * p) + ")";
+  blatt.style.opacity = Math.min(1, p * 4);
+  // unterwegs etwas heller, damit man die Form sieht
+  blatt.style.background =
+    "color-mix(in srgb, var(--flaeche-hell) " + Math.min(100, 220 * rest) + "%, var(--hintergrund))";
 }
 
 
@@ -3653,7 +3708,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v25";
+const APP_VERSION = "v26";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

@@ -8,7 +8,7 @@
 // schwingt weich dorthin. Auch mitten in der Bewegung, ohne Ruckeln.
 // (Gezählt wird wie immer am Bildschirm: 0 ist oben, größere Zahlen sind weiter unten.)
 
-const KLIMMZUG_ANZEIGE = 3; // so viele Sekunden bleibt die Nachricht stehen
+const KLIMMZUG_ANZEIGE = 2; // so viele Sekunden bleibt die Nachricht stehen
 
 let klimmzugBild = null;  // das nächste Einzelbild, das der Browser zeichnen soll
 let klimmzugUhr = null;   // der „Wecker“, der die Seite wieder schließt

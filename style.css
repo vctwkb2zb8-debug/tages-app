@@ -361,7 +361,7 @@ nav button.aktiv {
 }
 
 
-/* ===== Einstellungen: rollen wie ein Rollo von oben nach unten aus ===== */
+/* ===== Einstellungen: wachsen aus dem Zahnrad oben rechts (Bewegung in app.js) ===== */
 
 /* Zahnrad/Haken: sitzt rechts neben der Überschrift, über dem ausgerollten Blatt */
 #einstellungen-knopf {
@@ -382,30 +382,18 @@ nav button.aktiv {
   background: var(--leiste);
 }
 
-/* beide Symbole liegen übereinander und blenden ineinander über */
+/* beide Symbole liegen übereinander; Drehen und Überblenden macht app.js */
 #einstellungen-knopf svg {
   position: absolute;
   top: 8px;
   left: 8px;
-  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-#einstellungen-knopf .haken,
-#einstellungen-knopf.fertig .zahnrad {
+#einstellungen-knopf .haken {
   opacity: 0;
-  transform: rotate(-90deg) scale(0.6);
 }
 
-#einstellungen-knopf.fertig .zahnrad {
-  transform: rotate(90deg) scale(0.6);
-}
-
-#einstellungen-knopf.fertig .haken {
-  opacity: 1;
-  transform: none;
-}
-
-/* Das Blatt liegt über „Heute“ und wird von oben nach unten aufgedeckt */
+/* Das Blatt liegt über „Heute“ */
 #einstellungen {
   position: fixed;
   inset: 0;
@@ -416,42 +404,11 @@ nav button.aktiv {
   padding: calc(env(safe-area-inset-top) + 20px) max(20px, calc((100% - 560px) / 2))
     calc(env(safe-area-inset-bottom) + 100px);
   background: var(--hintergrund);
-  clip-path: inset(0 0 100% 0);  /* eingerollt: nichts zu sehen */
-  transition: clip-path 0.5s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-#einstellungen.offen {
-  clip-path: inset(0 0 0 0);
 }
 
 /* die Überschrift ist so hoch wie die von „Heute“, der Knopf passt daneben */
 #einstellungen .kopfzeile {
   min-height: 46px;
-}
-
-/* Die Rolle: so hoch wie der Bildschirm, sichtbar ist nur ihre Unterkante */
-#einstellungen-rolle {
-  position: fixed;
-  inset: 0;
-  z-index: 5;                    /* die Kante liegt über dem Blatt */
-  pointer-events: none;
-  transform: translateY(-100%);
-  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);  /* genau wie das Blatt */
-}
-
-#einstellungen-rolle::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 10px;
-  background: linear-gradient(var(--flaeche), var(--rand-stark), var(--flaeche-hell));
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
-}
-
-#einstellungen-rolle.offen {
-  transform: translateY(0);
 }
 
 
@@ -2253,11 +2210,6 @@ nav button {
     animation: none;
     transform: scaleX(1);
     opacity: 0.15;
-  }
-
-  /* die Einstellungen rollen trotzdem aus (Wunsch von Lars), nur das Drehen entfällt */
-  #einstellungen-knopf svg {
-    transition: opacity 0.2s;
   }
 
   .menue,
