@@ -1,85 +1,148 @@
 // ===== Klimmzug: die Animation am Ende der Satzpause =====
-// Ein Strichmännchen springt an den oberen Bildschirmrand, macht einen Klimmzug
-// und zieht dabei mit den Füßen eine neue Seite hoch. Darauf ploppt die Nachricht auf.
+// Ein Strichmännchen springt aus der Timer-Leiste, greift den oberen Bildschirmrand,
+// macht einen Klimmzug und zieht dabei die Leiste mit den Füßen zur ganzen Seite hoch.
 //
 // Der Trick: Von selbst bewegt sich nur EINE Zahl – die Höhe der Schultern.
-// Hände, Ellbogen, Knie, Füße und die neue Seite werden daraus ausgerechnet.
+// Hände, Ellbogen, Knie, Füße und die Seite werden daraus ausgerechnet.
+// Die Zahl hängt an einer „Feder“: Man sagt ihr nur, wohin sie will, und sie
+// schwingt weich dorthin. Auch mitten in der Bewegung, ohne Ruckeln.
 // (Gezählt wird wie immer am Bildschirm: 0 ist oben, größere Zahlen sind weiter unten.)
 
 const KLIMMZUG_ANZEIGE = 3; // so viele Sekunden bleibt die Nachricht stehen
 
 let klimmzugBild = null;  // das nächste Einzelbild, das der Browser zeichnen soll
-let klimmzugUhr = null;   // der „Wecker“, der die Nachricht wieder schließt
-let klimmzugFertig = null; // wird aufgerufen, wenn alles vorbei ist
+let klimmzugUhr = null;   // der „Wecker“, der die Seite wieder schließt
+let klimmzug = null;      // alles über den laufenden Durchgang (Maße, Federn …)
 
-// nachricht = der Text auf der neuen Seite, fertig = Funktion für danach
+// nachricht = der Text auf der Seite, fertig = Funktion für danach
 function zeigeKlimmzug(nachricht, fertig) {
-  const fenster = document.getElementById("klimmzug");
   clearTimeout(klimmzugUhr);
   cancelAnimationFrame(klimmzugBild);
-  klimmzugFertig = fertig;
 
-  document.getElementById("klimmzug-text").textContent = nachricht;
-  fenster.classList.remove("versteckt", "angekommen");
+  const fenster = document.getElementById("klimmzug");
+  const schrift = document.getElementById("klimmzug-text");
+  schrift.textContent = nachricht;
+  fenster.classList.remove("versteckt", "angekommen", "zu");
+
+  // Wo ist die Timer-Leiste gerade? Von dort geht alles aus.
+  const leiste = document.getElementById("pause").getBoundingClientRect();
+  const leisteText = document.getElementById("pause-text").getBoundingClientRect();
 
   // Alle Maße richten sich nach dem Bildschirm, damit es auf jedem Handy passt
   const breite = fenster.clientWidth;
   const hoehe = fenster.clientHeight;
-  fenster.querySelector("svg").setAttribute("viewBox", "0 0 " + breite + " " + hoehe);
+  for (const bild of fenster.querySelectorAll("svg")) {
+    bild.setAttribute("viewBox", "0 0 " + breite + " " + hoehe);
+  }
 
-  const mass = {
+  klimmzug = {
+    fertig: fertig,
     breite: breite,
     hoehe: hoehe,
-    arm: hoehe * 0.30,
-    rumpf: hoehe * 0.28,
-    bein: hoehe * 0.42,
-    kopf: Math.min(hoehe * 0.045, 34),      // Radius
-    griff: Math.min(breite * 0.2, 100),     // Abstand jeder Hand von der Mitte
-    stand: Math.min(breite * 0.12, 60)      // Abstand jedes Fußes von der Mitte
+    arm: hoehe * 0.22,
+    rumpf: hoehe * 0.18,
+    bein: hoehe * 0.27,
+    kopf: Math.min(hoehe * 0.032, 25),      // Radius
+    griff: Math.min(breite * 0.17, 70),     // Abstand jeder Hand von der Mitte
+    stand: Math.min(breite * 0.1, 40),      // Abstand jedes Fußes von der Mitte
+    start: leiste.top,                      // Oberkante der Timer-Leiste
+    startUnten: leiste.bottom,
+    textX: leisteText.left + leisteText.width / 2,
+    textGroesse: 22 / parseFloat(getComputedStyle(schrift).fontSize), // so klein wie in der Leiste
+    oben: leiste.top,                       // Oberkante der Seite
+    durchhang: 0                            // wie weit die Ecken hinterherhängen
   };
 
-  // Wann sollen die Schultern wo sein? (Zeit in Millisekunden)
-  const haengen = Math.sqrt(mass.arm * mass.arm - mass.griff * mass.griff);
+  // Ab wann (Sekunden) wollen die Schultern wohin?
+  // dauer = wie flott die Feder ist, daempfung = 1 ohne Nachfedern, kleiner federt nach
+  const haengen = Math.sqrt(klimmzug.arm * klimmzug.arm - klimmzug.griff * klimmzug.griff);
   const stationen = [
-    { zeit: 0,    schulter: hoehe * 1.4 },               // unten, noch nicht zu sehen
-    { zeit: 500,  schulter: haengen },                   // hochgesprungen, hängt am Rand
-    { zeit: 750,  schulter: haengen },                   // kurz Luft holen
-    { zeit: 1550, schulter: mass.kopf },                 // Klimmzug: Kinn über die Kante
-    { zeit: 1800, schulter: mass.kopf },
-    // drüber – die Seite ist ganz oben (die 20 extra, damit auch die Füße weg sind)
-    { zeit: 2500, schulter: -(mass.rumpf + mass.bein) - 20 }
+    { ab: 0,    ziel: klimmzug.start + klimmzug.kopf, dauer: 0.3,  daempfung: 0.8 },  // lugt aus der Leiste
+    { ab: 0.45, ziel: haengen,                        dauer: 0.5,  daempfung: 0.72 }, // springt an den Rand
+    { ab: 1.25, ziel: klimmzug.kopf,                  dauer: 0.5,  daempfung: 1 },    // Klimmzug
+    { ab: 2.0,  ziel: -(klimmzug.rumpf + klimmzug.bein) - 80, dauer: 0.55, daempfung: 1 } // drüber
   ];
-  const ende = stationen[stationen.length - 1].zeit;
 
-  let start = null;
+  // Am Anfang steckt er ganz in der Leiste
+  const schultern = { x: klimmzug.start + klimmzug.arm + 20, v: 0 };
+  Object.assign(schultern, stationen[0]);
+  let naechste = 1;
+  let zeit = 0;
+  let letzte = performance.now();
+
   function naechstesBild(jetzt) {
-    if (start === null) start = jetzt;
-    const zeit = jetzt - start;
-    zeichneMaennchen(schulterHoehe(stationen, zeit), mass);
-    if (zeit < ende) {
-      klimmzugBild = requestAnimationFrame(naechstesBild);
-    } else {
-      fenster.classList.add("angekommen"); // jetzt ploppt die Nachricht auf (style.css)
+    const dt = Math.min(0.05, Math.max(0, (jetzt - letzte) / 1000)); // Sekunden seit dem letzten Bild
+    letzte = jetzt;
+    zeit += dt;
+    if (naechste < stationen.length && zeit >= stationen[naechste].ab) {
+      Object.assign(schultern, stationen[naechste]); // neues Ziel, der Schwung bleibt
+      naechste++;
+    }
+    klimmzugFeder(schultern, dt);
+    const fuss = schultern.x + klimmzug.rumpf + klimmzug.bein;
+    zeichneMaennchen(schultern.x);
+
+    // Die Seite beginnt bei den Füßen (nie tiefer als die Leiste, nie höher als der Bildschirm)
+    ziehSeite(Math.max(0, Math.min(klimmzug.start, fuss)), dt);
+
+    if (fuss < -20 && Math.abs(klimmzug.durchhang) < 1) {
+      fenster.classList.add("angekommen");
       klimmzugUhr = setTimeout(schliesseKlimmzug, KLIMMZUG_ANZEIGE * 1000);
+    } else {
+      klimmzugBild = requestAnimationFrame(naechstesBild);
     }
   }
-  zeichneMaennchen(stationen[0].schulter, mass);
+
+  zeichneMaennchen(schultern.x);
+  zeichneSeite();
   klimmzugBild = requestAnimationFrame(naechstesBild);
 }
 
-// Sucht die zwei Stationen rund um „zeit“ und rechnet den Wert dazwischen aus
-function schulterHoehe(stationen, zeit) {
-  for (let i = 1; i < stationen.length; i++) {
-    const von = stationen[i - 1];
-    const bis = stationen[i];
-    if (zeit <= bis.zeit) {
-      let anteil = (zeit - von.zeit) / (bis.zeit - von.zeit); // 0 bis 1
-      // sanft anfahren und sanft bremsen statt ruckartig
-      anteil = anteil < 0.5 ? 2 * anteil * anteil : 1 - 2 * (1 - anteil) * (1 - anteil);
-      return von.schulter + (bis.schulter - von.schulter) * anteil;
-    }
+// Rechnet eine Feder um dt Sekunden weiter (x = Ort, v = Geschwindigkeit)
+function klimmzugFeder(feder, dt) {
+  const w = 2 * Math.PI / feder.dauer;
+  for (let rest = dt; rest > 0; rest -= 0.004) { // in kleinen Häppchen, das bleibt stabil
+    const h = Math.min(rest, 0.004);
+    const kraft = -w * w * (feder.x - feder.ziel) - 2 * feder.daempfung * w * feder.v;
+    feder.v += kraft * h;
+    feder.x += feder.v * h;
   }
-  return stationen[stationen.length - 1].schulter;
+}
+
+// Setzt die Oberkante der Seite neu. Je schneller sie gezogen wird, desto mehr
+// hängen die Ecken hinterher – wie bei einem Tuch, das man in der Mitte anhebt.
+function ziehSeite(oben, dt) {
+  const tempo = dt > 0 ? (klimmzug.oben - oben) / dt : 0; // Pixel pro Sekunde nach oben
+  const wunsch = Math.max(-30, Math.min(70, tempo * 0.05));
+  klimmzug.durchhang += (wunsch - klimmzug.durchhang) * Math.min(1, dt * 14);
+  klimmzug.oben = oben;
+  zeichneSeite();
+}
+
+// Zeichnet die Seite und setzt den Text in ihre Mitte
+function zeichneSeite() {
+  const k = klimmzug;
+  const hochgezogen = Math.max(0, k.start - k.oben);
+  // Unten ist sie erst so tief wie die Leiste, beim Hochziehen reicht sie bis ganz unten
+  const unten = k.startUnten + (k.hoehe - k.startUnten) * Math.min(1, hochgezogen / 100);
+
+  // M = Stift absetzen, Q = Bogen (über einen Zugpunkt), L = Linie, Z = schließen
+  document.querySelector(".klimmzug-seite").setAttribute("d",
+    "M0 " + (k.oben + k.durchhang) +
+    " Q" + k.breite / 2 + " " + (k.oben - k.durchhang) + " " + k.breite + " " + (k.oben + k.durchhang) +
+    " L" + k.breite + " " + unten + " L0 " + unten + " Z");
+
+  // Von ihm ist nur zu sehen, was über der Kante ist (so kommt er aus der Leiste heraus)
+  document.getElementById("klimmzug-figur").style.clipPath =
+    "inset(0 0 " + (k.hoehe - k.oben - 6) + "px 0)";
+
+  // Der Text wandert von seinem Platz in der Leiste in die Bildschirmmitte und wird groß
+  const anteil = Math.min(1, hochgezogen / k.start); // 0 = Leiste, 1 = ganze Seite
+  const x = k.textX + (k.breite / 2 - k.textX) * Math.min(1, anteil * 3);
+  const y = (k.oben + unten) / 2;
+  const groesse = k.textGroesse + (1 - k.textGroesse) * anteil;
+  document.getElementById("klimmzug-text").style.transform =
+    "translate(" + (x - k.breite / 2) + "px, " + (y - k.hoehe / 2) + "px) scale(" + groesse + ")";
 }
 
 // Wo sitzt Ellbogen oder Knie? Ein Gelenk zwischen zwei Punkten, das nach außen knickt.
@@ -97,56 +160,70 @@ function gelenk(x1, y1, x2, y2, laenge, seite) {
   return { x: (x1 + x2) / 2 + nachX * knick, y: (y1 + y2) / 2 + nachY * knick };
 }
 
-function zeichneMaennchen(schulter, mass) {
-  const mitte = mass.breite / 2;
-  const huefte = schulter + mass.rumpf;
-  const fuss = huefte + mass.bein;
+function zeichneMaennchen(schulter) {
+  const k = klimmzug;
+  const mitte = k.breite / 2;
+  const huefte = schulter + k.rumpf;
+  const fuss = huefte + k.bein;
   // Die Hände greifen nach oben bis zur Kante (0) und bleiben dort,
   // bis er so weit drüber ist, dass sie mitmüssen.
-  const hand = Math.min(Math.max(0, schulter - mass.arm), schulter + mass.arm);
+  const hand = Math.min(Math.max(0, schulter - k.arm), schulter + k.arm);
 
   // Linienzug als Text: M = Stift absetzen, L = Linie ziehen
   let linien = "M" + mitte + " " + schulter + " L" + mitte + " " + huefte; // Rumpf
   for (const seite of [-1, 1]) {
-    const handX = mitte + seite * mass.griff;
-    const ellbogen = gelenk(mitte, schulter, handX, hand, mass.arm / 2, seite);
+    const handX = mitte + seite * k.griff;
+    const ellbogen = gelenk(mitte, schulter, handX, hand, k.arm / 2, seite);
     linien += " M" + mitte + " " + schulter +
       " L" + ellbogen.x + " " + ellbogen.y +
       " L" + handX + " " + hand;
 
-    const fussX = mitte + seite * mass.stand;
-    const knie = gelenk(mitte, huefte, fussX, fuss, mass.bein * 0.52, seite);
+    const fussX = mitte + seite * k.stand;
+    const knie = gelenk(mitte, huefte, fussX, fuss, k.bein * 0.52, seite);
     linien += " M" + mitte + " " + huefte +
       " L" + knie.x + " " + knie.y +
       " L" + fussX + " " + fuss +
-      " l" + (seite * 16) + " 0"; // kleiner Fuß, der die Seite festhält
+      " l" + (seite * 12) + " 0"; // kleiner Fuß, der die Seite festhält
   }
 
-  const fenster = document.getElementById("klimmzug");
-  for (const pfad of fenster.querySelectorAll("path")) {
+  const figur = document.getElementById("klimmzug-figur");
+  for (const pfad of figur.querySelectorAll("path")) {
     pfad.setAttribute("d", linien);
   }
-  for (const kreis of fenster.querySelectorAll("circle")) {
+  for (const kreis of figur.querySelectorAll("circle")) {
     kreis.setAttribute("cx", mitte);
-    kreis.setAttribute("cy", schulter - mass.kopf);
-    kreis.setAttribute("r", mass.kopf);
+    kreis.setAttribute("cy", schulter - k.kopf);
+    kreis.setAttribute("r", k.kopf);
   }
-
-  // Die neue Seite beginnt bei den Füßen
-  const oben = Math.max(0, Math.min(mass.hoehe, fuss));
-  const seiteUnten = fenster.querySelector("rect");
-  seiteUnten.setAttribute("y", oben);
-  seiteUnten.setAttribute("width", mass.breite);
-  seiteUnten.setAttribute("height", mass.hoehe - oben);
 }
 
+// Die Seite verschwindet auf demselben Weg, auf dem sie kam: nach unten
 function schliesseKlimmzug() {
+  const fenster = document.getElementById("klimmzug");
+  if (!klimmzug || fenster.classList.contains("zu")) return;
   clearTimeout(klimmzugUhr);
   cancelAnimationFrame(klimmzugBild);
-  document.getElementById("klimmzug").classList.add("versteckt");
-  const fertig = klimmzugFertig;
-  klimmzugFertig = null;
-  if (fertig) fertig();
+  fenster.classList.add("zu"); // Männchen verblasst, Tippen geht schon wieder „durch“
+  if (klimmzug.fertig) klimmzug.fertig();
+
+  // Los geht es genau dort, wo die Seite gerade ist (auch mitten im Klimmzug)
+  const kante = { x: klimmzug.oben, v: 0, ziel: klimmzug.hoehe + 80, dauer: 0.5, daempfung: 1 };
+  klimmzug.start = klimmzug.hoehe;
+  klimmzug.startUnten = klimmzug.hoehe;
+  let letzte = performance.now();
+
+  function naechstesBild(jetzt) {
+    const dt = Math.min(0.05, Math.max(0, (jetzt - letzte) / 1000));
+    letzte = jetzt;
+    klimmzugFeder(kante, dt);
+    ziehSeite(kante.x, dt);
+    if (kante.x < klimmzug.hoehe + 30) {
+      klimmzugBild = requestAnimationFrame(naechstesBild);
+    } else {
+      fenster.classList.add("versteckt");
+    }
+  }
+  klimmzugBild = requestAnimationFrame(naechstesBild);
 }
 
 // Antippen schließt sofort

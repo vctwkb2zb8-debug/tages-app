@@ -359,7 +359,9 @@ function merkeEntwurf() {
     const feld = document.getElementById(id);
     if (feld && feld.value) felder[id] = feld.value;
   }
-  const offen = document.querySelector("section:not(.versteckt)");
+  // sind die Einstellungen ausgerollt, liegt „Heute“ nur darunter
+  const offen = document.querySelector("#einstellungen.offen") ||
+    document.querySelector("section:not(.versteckt)");
   sessionStorage.setItem("tages-app-entwurf", JSON.stringify({ bereich: offen.id, felder: felder }));
 }
 

@@ -16,6 +16,7 @@
   --rand-stark: #3d3d3d;      /* Rand von Knöpfen */
   --leiste: rgba(14, 14, 14, 0.94);   /* untere Leiste und Pausen-Timer */
   --radius: 12px;
+  --klimmzug-seite: #d8c8a2;  /* Ende der Satzpause, in beiden Modi beige */
   color-scheme: dark;         /* Datumsauswahl & Tastatur passend zum Modus */
 }
 
@@ -282,6 +283,7 @@ details[open] > summary::after {
 /* ===== Untere Leiste ===== */
 nav {
   position: fixed;
+  z-index: 6;                    /* über den ausgerollten Einstellungen */
   bottom: 0;
   left: 0;
   right: 0;
@@ -338,15 +340,6 @@ nav button.aktiv {
   margin: 0;
 }
 
-.kopfzeile .nebenknopf {
-  margin: 0;
-  color: var(--text);
-}
-
-/* „Fertig“ in der Kopfzeile: heller Knopf braucht dunkle Schrift */
-.kopfzeile .nebenknopf.offen {
-  color: var(--hintergrund);
-}
 
 /* Knopf nur mit Symbol, z. B. das Zahnrad */
 .symbolknopf {
@@ -365,6 +358,100 @@ nav button.aktiv {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+
+/* ===== Einstellungen: rollen wie ein Rollo von oben nach unten aus ===== */
+
+/* Zahnrad/Haken: sitzt rechts neben der Überschrift, über dem ausgerollten Blatt */
+#einstellungen-knopf {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 24px);
+  right: max(12px, calc((100% - 560px) / 2 - 8px));
+  margin: 0;
+  z-index: 7;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+/* offen: bleibt beim Scrollen stehen, damit man immer fertig werden kann */
+#einstellungen-knopf.fertig {
+  position: fixed;
+  color: var(--text);
+  background: var(--leiste);
+}
+
+/* beide Symbole liegen übereinander und blenden ineinander über */
+#einstellungen-knopf svg {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+#einstellungen-knopf .haken,
+#einstellungen-knopf.fertig .zahnrad {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.6);
+}
+
+#einstellungen-knopf.fertig .zahnrad {
+  transform: rotate(90deg) scale(0.6);
+}
+
+#einstellungen-knopf.fertig .haken {
+  opacity: 1;
+  transform: none;
+}
+
+/* Das Blatt liegt über „Heute“ und wird von oben nach unten aufgedeckt */
+#einstellungen {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow-y: auto;
+  overscroll-behavior: contain;  /* dahinter scrollt nichts mit */
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 20px) max(20px, calc((100% - 560px) / 2))
+    calc(env(safe-area-inset-bottom) + 100px);
+  background: var(--hintergrund);
+  clip-path: inset(0 0 100% 0);  /* eingerollt: nichts zu sehen */
+  transition: clip-path 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+#einstellungen.offen {
+  clip-path: inset(0 0 0 0);
+}
+
+/* die Überschrift ist so hoch wie die von „Heute“, der Knopf passt daneben */
+#einstellungen .kopfzeile {
+  min-height: 46px;
+}
+
+/* Die Rolle: so hoch wie der Bildschirm, sichtbar ist nur ihre Unterkante */
+#einstellungen-rolle {
+  position: fixed;
+  inset: 0;
+  z-index: 5;                    /* die Kante liegt über dem Blatt */
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);  /* genau wie das Blatt */
+}
+
+#einstellungen-rolle::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  background: linear-gradient(var(--flaeche), var(--rand-stark), var(--flaeche-hell));
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+#einstellungen-rolle.offen {
+  transform: translateY(0);
 }
 
 
@@ -1304,13 +1391,13 @@ nav button.aktiv {
 
 /* Pause vorbei: Leiste im Akzent */
 #pause.vorbei {
-  background: var(--akzent);
-  color: var(--akzent-text);
+  background: var(--klimmzug-seite);
+  color: #0a0a0a;
 }
 
 #pause.vorbei button {
   background: rgba(0, 0, 0, 0.15);
-  color: var(--akzent-text);
+  color: #0a0a0a;
 }
 
 
@@ -1323,21 +1410,22 @@ nav button.aktiv {
 }
 
 #klimmzug svg {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
-/* die neue Seite, die er hochzieht – in beiden Modi beige */
+/* die Seite, die er hochzieht – gleiche Farbe wie die Leiste „Pause vorbei“ */
 .klimmzug-seite {
-  fill: #d8c8a2;
+  fill: var(--klimmzug-seite);
 }
 
 /* heller Rand um das Männchen, sonst sieht man Schwarz auf Schwarz nicht */
 .klimmzug-rand {
   fill: none;
   stroke: #f4efe2;
-  stroke-width: 15;
+  stroke-width: 12;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1346,7 +1434,7 @@ nav button.aktiv {
 .klimmzug-kopf {
   fill: none;
   stroke: #000000;
-  stroke-width: 9;
+  stroke-width: 7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -1355,7 +1443,7 @@ nav button.aktiv {
   fill: #000000;
 }
 
-/* Die Nachricht: erst winzig und unsichtbar … */
+/* Die Nachricht: Ort und Größe setzt klimmzug.js beim Hochziehen */
 #klimmzug-text {
   position: absolute;
   inset: 0;
@@ -1363,21 +1451,29 @@ nav button.aktiv {
   align-items: center;
   justify-content: center;
   margin: 0;
-  padding: 24px;
+  padding: 0 16px;
+  white-space: pre-line;       /* Zeilenumbruch aus dem Text übernehmen */
   text-align: center;
-  font-size: clamp(36px, 12vw, 68px);
+  font-size: clamp(32px, 10.5vw, 60px);
   font-weight: 800;
   line-height: 1.15;
+  letter-spacing: -0.02em;
   color: #0a0a0a;
-  opacity: 0;
-  transform: scale(0.4);
 }
 
-/* … und ploppt auf, sobald die Seite oben ist (schießt kurz übers Ziel hinaus) */
-#klimmzug.angekommen #klimmzug-text {
-  opacity: 1;
-  transform: scale(1);
-  transition: opacity 0.2s, transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+/* Beim Schließen verblassen Männchen und Text, Tippen trifft schon wieder die App */
+#klimmzug.zu {
+  pointer-events: none;
+}
+
+#klimmzug-figur,
+#klimmzug-text {
+  transition: opacity 0.2s;
+}
+
+#klimmzug.zu #klimmzug-figur,
+#klimmzug.zu #klimmzug-text {
+  opacity: 0;
 }
 
 
@@ -2157,6 +2253,24 @@ nav button {
     animation: none;
     transform: scaleX(1);
     opacity: 0.15;
+  }
+
+  #einstellungen {
+    clip-path: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  #einstellungen.offen {
+    opacity: 1;
+  }
+
+  #einstellungen-rolle {
+    display: none;
+  }
+
+  #einstellungen-knopf svg {
+    transition: opacity 0.2s;
   }
 
   .menue,

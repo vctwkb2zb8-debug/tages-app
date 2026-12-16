@@ -1403,11 +1403,11 @@ function zeigePause() {
   // Pause vorbei: kurz vibrieren (falls das Handy das kann), dann zieht das
   // Klimmzug-Männchen die Nachricht hoch (klimmzug.js). Danach verschwindet auch die Leiste.
   clearInterval(pauseUhr);
-  text.textContent = "Pause vorbei – nächster Satz!";
+  text.textContent = "Pause vorbei";
   knopf.textContent = "OK";
   leiste.classList.add("vorbei");
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  zeigeKlimmzug(text.textContent, beendePause);
+  zeigeKlimmzug("Pause vorbei\nNächster Satz!", beendePause);
 }
 
 document.getElementById("pause-ueberspringen").addEventListener("click", beendePause);
@@ -2169,12 +2169,42 @@ document.getElementById("einstellungen-gym-pause").addEventListener("change", fu
   speichern("einstellungen", e);
 });
 
+// Ein Knopf, zwei Aufgaben: Zahnrad öffnet, Haken schließt
 document.getElementById("einstellungen-knopf").addEventListener("click", function () {
-  zeigeBereich("einstellungen");
+  zeigeBereich(this.classList.contains("fertig") ? "heute" : "einstellungen");
 });
-document.getElementById("einstellungen-fertig").addEventListener("click", function () {
-  zeigeBereich("heute");
-});
+
+let einrollenUhr = null; // versteckt das Blatt, wenn es fertig eingerollt ist
+
+// offen = true: ausrollen, false: wieder einrollen. Geht auch mitten in der Bewegung.
+function rolleEinstellungen(offen) {
+  const blatt = document.getElementById("einstellungen");
+  const rolle = document.getElementById("einstellungen-rolle");
+  const knopf = document.getElementById("einstellungen-knopf");
+  const war = blatt.classList.contains("offen");
+
+  knopf.classList.toggle("fertig", offen);
+  knopf.title = offen ? "Fertig" : "Einstellungen";
+  knopf.setAttribute("aria-label", knopf.title);
+  if (offen === war) return;
+
+  clearTimeout(einrollenUhr);
+  if (offen) {
+    blatt.classList.remove("versteckt");
+    rolle.classList.remove("versteckt");
+    blatt.scrollTop = 0;
+    blatt.getBoundingClientRect(); // Startzustand festhalten, sonst gäbe es keine Bewegung
+  }
+  blatt.classList.toggle("offen", offen);
+  rolle.classList.toggle("offen", offen);
+  blatt.style.pointerEvents = offen ? "" : "none"; // beim Einrollen trifft Tippen schon „Heute“
+  if (!offen) {
+    einrollenUhr = setTimeout(function () {
+      blatt.classList.add("versteckt");
+      rolle.classList.add("versteckt");
+    }, 500);
+  }
+}
 
 
 // ===== Startseite „Heute“ =====
@@ -3623,7 +3653,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v24";
+const APP_VERSION = "v25";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3714,15 +3744,19 @@ document.getElementById("app-aktualisieren").addEventListener("click", function 
 
 // Zeigt nur den Bereich mit diesem Namen, z. B. zeigeBereich("habits")
 function zeigeBereich(name) {
-  // 1. Alle Bereiche verstecken
-  const alleBereiche = document.querySelectorAll("section");
-  for (const bereich of alleBereiche) {
+  // Die Einstellungen sind ein Blatt, das sich über „Heute“ legt
+  const einstellungen = name === "einstellungen";
+
+  // 1. Alle Bereiche verstecken (das Blatt kümmert sich um sich selbst)
+  for (const bereich of document.querySelectorAll("section:not(#einstellungen)")) {
     bereich.classList.add("versteckt");
   }
 
   // 2. Nur den gewählten Bereich wieder zeigen
-  const gewaehlterBereich = document.getElementById(name);
-  gewaehlterBereich.classList.remove("versteckt");
+  document.getElementById(einstellungen ? "heute" : name).classList.remove("versteckt");
+  document.getElementById("einstellungen-knopf")
+    .classList.toggle("versteckt", !einstellungen && name !== "heute");
+  rolleEinstellungen(einstellungen);
 
   // 3. Den passenden Knopf unten hervorheben
   for (const knopf of document.querySelectorAll("nav button")) {

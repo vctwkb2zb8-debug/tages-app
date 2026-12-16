@@ -20,12 +20,16 @@
 </head>
 <body>
 
+  <!-- Ein Knopf für beides: Zahnrad öffnet die Einstellungen, dann wird es zum Haken („Fertig“).
+       Er steht außerhalb der Bereiche, damit er beim Ausrollen oben stehen bleibt. -->
+  <button id="einstellungen-knopf" class="symbolknopf" title="Einstellungen" aria-label="Einstellungen">
+    <svg class="zahnrad" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+  </button>
+
   <section id="heute">
     <div class="kopfzeile">
       <h2>Heute</h2>
-      <button id="einstellungen-knopf" class="symbolknopf" title="Einstellungen" aria-label="Einstellungen">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-      </button>
     </div>
     <p id="heute-datum"></p>
 
@@ -215,11 +219,14 @@
     <button id="pause-ueberspringen" type="button">Überspringen</button>
   </div>
 
-  <!-- Ende der Pause: ganzer Bildschirm, klimmzug.js zeichnet das Männchen.
-       Zuerst ein heller Rand (damit er auch auf Schwarz zu sehen ist), darüber er selbst. -->
+  <!-- Ende der Pause: ganzer Bildschirm, klimmzug.js zeichnet alles.
+       Unten die hochgezogene Seite, darüber das Männchen (erst heller Rand,
+       damit man ihn auch auf Schwarz sieht), ganz oben die Nachricht. -->
   <div id="klimmzug" class="versteckt" role="alert">
     <svg aria-hidden="true">
-      <rect class="klimmzug-seite" x="0"/>
+      <path class="klimmzug-seite"/>
+    </svg>
+    <svg id="klimmzug-figur" aria-hidden="true">
       <path class="klimmzug-rand"/>
       <circle class="klimmzug-rand"/>
       <path class="klimmzug-koerper"/>
@@ -228,11 +235,13 @@
     <p id="klimmzug-text"></p>
   </div>
 
+  <!-- Die „Rolle“: die Kante, die beim Aus- und Einrollen mitläuft -->
+  <div id="einstellungen-rolle" class="versteckt" aria-hidden="true"></div>
+
   <!-- Einstellungen: erreichbar über das Zahnrad. Alles wird nur auf diesem Gerät gespeichert. -->
-  <section id="einstellungen">
+  <section id="einstellungen" class="versteckt">
     <div class="kopfzeile">
       <h2>Einstellungen</h2>
-      <button id="einstellungen-fertig" class="nebenknopf bearbeiten-knopf offen">Fertig</button>
     </div>
 
     <h3>Bereiche</h3>
