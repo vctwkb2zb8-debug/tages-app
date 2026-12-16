@@ -2255,20 +2255,7 @@ nav button {
     opacity: 0.15;
   }
 
-  #einstellungen {
-    clip-path: none;
-    opacity: 0;
-    transition: opacity 0.2s;
-  }
-
-  #einstellungen.offen {
-    opacity: 1;
-  }
-
-  #einstellungen-rolle {
-    display: none;
-  }
-
+  /* die Einstellungen rollen trotzdem aus (Wunsch von Lars), nur das Drehen entfällt */
   #einstellungen-knopf svg {
     transition: opacity 0.2s;
   }

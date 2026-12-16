@@ -44,7 +44,7 @@ Speicher-Schlüssel: `checkliste-punkte` (Liste der Habits, alter Name bewusst b
 
 **Klimmzug (`klimmzug.js`, seit v24, umgebaut in v25):** Läuft die Satzpause ab, springt ein schwarzes Strichmännchen aus der Timer-Leiste an den oberen Bildschirmrand, macht einen Klimmzug und zieht dabei mit den Füßen die Leiste zur ganzen beigen Seite hoch (`--klimmzug-seite`); der Text „Pause vorbei / Nächster Satz!“ (ohne Gedankenstrich, Wunsch von Lars) wächst mit. Nach `KLIMMZUG_ANZEIGE` = 3 Sekunden oder beim Antippen geht die Seite nach unten weg. Bewegt wird nur die Schulterhöhe an einer Feder (Ziele in `stationen`), alles andere wird daraus berechnet. Läuft auch bei „Bewegung reduzieren“, weil die Figur die eigentliche Funktion ist (SVG wird je Bild neu gezeichnet).
 
-**Einstellungen (seit v25):** Blatt, das von oben nach unten über „Heute“ ausrollt (`rolleEinstellungen`, Kante `#einstellungen-rolle`). Ein Knopf `#einstellungen-knopf`: Zahnrad blendet in den Haken („Fertig“) über.
+**Einstellungen (seit v25):** Blatt, das von oben nach unten über „Heute“ ausrollt (`rolleEinstellungen`, Kante `#einstellungen-rolle`; rollt auch bei „Bewegung reduzieren“, Wunsch von Lars). Ein Knopf `#einstellungen-knopf`: Zahnrad blendet in den Haken („Fertig“) über.
 
 ## Lernmodus (wichtigste Regel!)
 Lars lernt programmieren. Claude baut die App **mit** ihm, nicht **für** ihn.
