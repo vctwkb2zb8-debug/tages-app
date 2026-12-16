@@ -2712,11 +2712,16 @@ function koerperKasten() {
 
 // Jede Kennzahl: Feld im Verlauf, Name, Einheit, Nachkommastellen, Farbe (CSS-Variable),
 // Diagrammart und ob „höher“ gut oder schlecht ist (für den Pfeil-Text)
+// Optional: "feldUnten" = zweiter Wert für eine Spanne (Body Battery: tiefster bis höchster Wert),
+// "skala" = feste Achse (z. B. 0–100), "stufen" = Bewertung wie in Garmin Connect.
 const BODY_KENNZAHLEN = [
   { feld: "schlaf_h", name: "Schlaf", einheit: "h", stellen: 1, farbe: "--body-schlaf", art: "balken", hoeherGut: true },
+  { feld: "schlaf_score", name: "Sleep Score", einheit: "", stellen: 0, farbe: "--body-schlaf", art: "balken", hoeherGut: true,
+    skala: [0, 100], stufen: [[90, "Ausgezeichnet"], [80, "Gut"], [60, "Mittelmäßig"], [0, "Schlecht"]] },
+  { feld: "body_battery_max", feldUnten: "body_battery_min", name: "Body Battery", einheit: "", stellen: 0,
+    farbe: "--body-battery", art: "spanne", hoeherGut: true, skala: [0, 100] },
   { feld: "hrv_nacht_ms", name: "HRV", einheit: "ms", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: true },
   { feld: "ruhepuls", name: "Ruhepuls", einheit: "bpm", stellen: 0, farbe: "--body-puls", art: "linie", hoeherGut: false },
-  { feld: "body_battery_max", name: "Body Battery", einheit: "", stellen: 0, farbe: "--body-battery", art: "balken", hoeherGut: true },
   { feld: "readiness", name: "Readiness", einheit: "", stellen: 0, farbe: "--body-readiness", art: "balken", hoeherGut: true },
   { feld: "stress_avg", name: "Stress", einheit: "", stellen: 0, farbe: "--body-stress", art: "balken", hoeherGut: false },
   { feld: "schritte", name: "Schritte", einheit: "", stellen: 0, farbe: "--body-schritte", art: "balken", hoeherGut: true },
@@ -2724,6 +2729,22 @@ const BODY_KENNZAHLEN = [
   { feld: "atmung_schlaf", name: "Atmung", einheit: "/min", stellen: 1, farbe: "--body-readiness", art: "linie", hoeherGut: null },
   { feld: "spo2_schlaf", name: "SpO2", einheit: "%", stellen: 0, farbe: "--body-hrv", art: "linie", hoeherGut: null }
 ];
+
+// Bewertungswort zu einem Wert, z. B. Sleep Score 81 → "Gut"
+function bodyStufe(kennzahl, wert) {
+  if (!kennzahl.stufen) return "";
+  const stufe = kennzahl.stufen.find(function (s) { return wert >= s[0]; });
+  return stufe ? stufe[1] : "";
+}
+
+// Text für einen Tageswert: "81 (Gut)" oder bei einer Spanne "30 bis 85"
+function bodyWertText(kennzahl, p) {
+  const einheit = kennzahl.einheit ? " " + kennzahl.einheit : "";
+  if (typeof p.unten === "number") return bodyZahl(p.unten, kennzahl.stellen) + " bis " + bodyZahl(p.wert, kennzahl.stellen) + einheit;
+  const stufe = bodyStufe(kennzahl, p.wert);
+  return bodyZahl(p.wert, kennzahl.stellen) + einheit + (stufe ? " (" + stufe + ")" : "");
+}
+
 const BODY_ZEITRAEUME = [7, 30, 60];
 let bodyTage = 30;            // gewählter Zeitraum
 let bodyAuswahl = "schlaf_h"; // welche Kennzahl groß gezeigt wird
@@ -2785,9 +2806,12 @@ function grossesDiagramm(punkte, kennzahl) {
   const werte = punkte.map(function (p) { return p.wert; });
   const schnitt = werte.reduce(function (a, b) { return a + b; }, 0) / werte.length;
   // Balken starten bei 0, Linien nutzen den Bereich der Werte (mit etwas Luft)
-  let min = kennzahl.art === "balken" ? 0 : Math.min(...werte);
+  let min = kennzahl.art === "linie" ? Math.min(...werte) : 0;
   let max = Math.max(...werte);
-  if (kennzahl.art !== "balken") {
+  if (kennzahl.skala) {
+    min = kennzahl.skala[0];
+    max = kennzahl.skala[1];
+  } else if (kennzahl.art === "linie") {
     const luft = (max - min) * 0.15 || 1;
     min -= luft;
     max += luft;
@@ -2825,7 +2849,16 @@ function grossesDiagramm(punkte, kennzahl) {
   }
 
   const farbe = "var(" + kennzahl.farbe + ")";
-  if (kennzahl.art === "balken") {
+  if (kennzahl.art === "spanne") {
+    // Spanne: Balken schwebt vom tiefsten bis zum höchsten Wert des Tages, rundum abgerundet
+    const balkenBreite = Math.max(2, Math.min(14, schritt - 2));
+    for (const p of punkte) {
+      const y = yVon(p.wert);
+      const h = Math.max(2, yVon(typeof p.unten === "number" ? p.unten : min) - y);
+      svg.append(svgElement("rect", { x: xVon(p.datum) - balkenBreite / 2, y: y, width: balkenBreite, height: h,
+        rx: Math.min(4, balkenBreite / 2), fill: farbe }));
+    }
+  } else if (kennzahl.art === "balken") {
     const balkenBreite = Math.max(2, schritt - 2); // 2 px Abstand zwischen den Balken
     for (const p of punkte) {
       const y = yVon(p.wert);
@@ -2856,7 +2889,14 @@ function grossesDiagramm(punkte, kennzahl) {
   const markierung = svgElement("line", { y1: oben, y2: oben + plotHoehe, class: "body-markierung", visibility: "hidden" });
   svg.append(markierung);
 
-  const standardText = "Ø " + bodyZahl(schnitt, kennzahl.stellen) + " " + kennzahl.einheit + " in " + bodyTage + " Tagen";
+  let standardText = "Ø " + bodyZahl(schnitt, kennzahl.stellen) + " " + kennzahl.einheit + " in " + bodyTage + " Tagen";
+  if (kennzahl.art === "spanne") {
+    // bei der Spanne beide Durchschnitte nennen: wie voll morgens, wie leer abends
+    const unten = punkte.filter(function (p) { return typeof p.unten === "number"; }).map(function (p) { return p.unten; });
+    const schnittUnten = unten.length ? unten.reduce(function (a, b) { return a + b; }, 0) / unten.length : null;
+    standardText = "Ø höchster Wert " + bodyZahl(schnitt, 0) +
+      (schnittUnten === null ? "" : ", Ø tiefster " + bodyZahl(schnittUnten, 0)) + " in " + bodyTage + " Tagen";
+  }
   anzeige.textContent = standardText;
 
   // Finger/Maus: nächstgelegenen Tag suchen und seinen Wert zeigen
@@ -2870,7 +2910,7 @@ function grossesDiagramm(punkte, kennzahl) {
     markierung.setAttribute("x1", xVon(naechster.datum));
     markierung.setAttribute("x2", xVon(naechster.datum));
     markierung.setAttribute("visibility", "visible");
-    anzeige.textContent = kurzesDatum(naechster.datum) + ": " + bodyZahl(naechster.wert, kennzahl.stellen) + " " + kennzahl.einheit;
+    anzeige.textContent = kurzesDatum(naechster.datum) + ": " + bodyWertText(kennzahl, naechster);
   }
   svg.addEventListener("pointerdown", zeigeTag);
   svg.addEventListener("pointermove", function (ereignis) {
@@ -2884,16 +2924,21 @@ function grossesDiagramm(punkte, kennzahl) {
 }
 
 // Werte einer Kennzahl im gewählten Zeitraum
-function bodyPunkte(verlauf, feld, tage) {
+// (mit feldUnten zusätzlich der untere Wert einer Spanne)
+function bodyPunkte(verlauf, feld, tage, feldUnten) {
   const ab = verschiebeTag(heute(), -(tage - 1));
   return verlauf
     .filter(function (t) { return t.datum >= ab && typeof t[feld] === "number"; })
-    .map(function (t) { return { datum: t.datum, wert: t[feld] }; });
+    .map(function (t) {
+      const punkt = { datum: t.datum, wert: t[feld] };
+      if (feldUnten && typeof t[feldUnten] === "number") punkt.unten = t[feldUnten];
+      return punkt;
+    });
 }
 
 // Eine Kachel: Name, heutiger (bzw. letzter) Wert, Vergleich zum Schnitt, kleine Linie
 function bodyKachel(kennzahl, verlauf) {
-  const punkte = bodyPunkte(verlauf, kennzahl.feld, bodyTage);
+  const punkte = bodyPunkte(verlauf, kennzahl.feld, bodyTage, kennzahl.feldUnten);
   if (punkte.length === 0) return null;
   const letzter = punkte[punkte.length - 1];
   const vorher = punkte.slice(0, -1).map(function (p) { return p.wert; });
@@ -2914,7 +2959,10 @@ function bodyKachel(kennzahl, verlauf) {
   wert.append(einheit);
   const vergleich = document.createElement("span");
   vergleich.className = "body-kachel-vergleich";
-  vergleich.textContent = (letzter.datum === heute() ? "" : kurzesDatum(letzter.datum) + " · ") +
+  // Zusatz unter dem Wert: Bewertung (Sleep Score) oder Tiefstwert (Body Battery)
+  const stufe = bodyStufe(kennzahl, letzter.wert);
+  const zusatz = typeof letzter.unten === "number" ? "tief " + bodyZahl(letzter.unten, 0) + " · " : stufe ? stufe + " · " : "";
+  vergleich.textContent = (letzter.datum === heute() ? "" : kurzesDatum(letzter.datum) + " · ") + zusatz +
     (schnitt === null ? "" : "Ø " + bodyZahl(schnitt, kennzahl.stellen) + vergleichsPfeil(letzter.wert, schnitt, Math.abs(schnitt) * 0.05));
   kachel.append(name, wert, vergleich, miniLinie(punkte, kennzahl.farbe));
 
@@ -2937,7 +2985,8 @@ function schlafPhasen(tag) {
   const karte = document.createElement("div");
   karte.className = "body-karte";
   const titel = document.createElement("h3");
-  titel.textContent = "Schlafphasen letzte Nacht";
+  titel.textContent = "Schlafphasen letzte Nacht" +
+    (typeof tag.schlaf_score === "number" ? " · Sleep Score " + tag.schlaf_score : "");
   const balken = document.createElement("div");
   balken.className = "body-phasen";
   const legende = document.createElement("div");
@@ -3048,7 +3097,7 @@ function zeigeBody() {
     karte.id = "body-detail";
     const titel = document.createElement("h3");
     titel.textContent = gewaehlt.name + (gewaehlt.einheit ? " (" + gewaehlt.einheit + ")" : "");
-    karte.append(titel, grossesDiagramm(bodyPunkte(verlauf, gewaehlt.feld, bodyTage), gewaehlt));
+    karte.append(titel, grossesDiagramm(bodyPunkte(verlauf, gewaehlt.feld, bodyTage, gewaehlt.feldUnten), gewaehlt));
     inhalt.append(karte);
   }
 
@@ -3536,7 +3585,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v18";
+const APP_VERSION = "v19";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
 function zeigeAppVersion() {
