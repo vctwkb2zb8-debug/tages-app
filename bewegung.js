@@ -3,33 +3,102 @@
 // Alle Bewegungen laufen über transform, opacity oder clip-path (das kann das Handy flüssig),
 // lassen sich jederzeit unterbrechen und werden bei „Bewegung reduzieren“ stark zurückgenommen.
 
+// Ohne diese (leere) Zeile zeigt Safari auf dem iPhone beim Antippen keine Rückmeldung (:active)
+document.addEventListener("touchstart", function () {}, { passive: true });
+
 // Hat man im Handy „Bewegung reduzieren“ eingeschaltet?
 const wenigBewegung = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+// Für scrollIntoView: weich scrollen, außer bei „Bewegung reduzieren“
+function scrollArt() {
+  return wenigBewegung.matches ? "auto" : "smooth";
+}
+
+
+// --- Kleine Leiste über der Navigation: kurzer Hinweis oder „Rückgängig“ ---
+let leisteUhr = null;
+
+function holeLeiste() {
+  let leiste = document.querySelector(".melde-leiste");
+  if (!leiste) {
+    leiste = document.createElement("div");
+    leiste.className = "melde-leiste";
+    leiste.setAttribute("role", "status");
+    const text = document.createElement("span");
+    const knopf = document.createElement("button");
+    knopf.type = "button";
+    knopf.textContent = "Rückgängig";
+    knopf.addEventListener("click", function () {
+      const aktion = leiste.aktion;
+      versteckeLeiste();
+      if (aktion) aktion();
+    });
+    leiste.append(text, knopf);
+    document.body.append(leiste);
+    leiste.getBoundingClientRect(); // Startzustand festhalten, sonst gäbe es keine Bewegung
+  }
+  return leiste;
+}
+
+// aktion = Funktion zum Rückgängigmachen oder null (dann nur ein Hinweis)
+function zeigeLeiste(text, aktion, dauer) {
+  const leiste = holeLeiste();
+  clearTimeout(leisteUhr);
+  leiste.aktion = aktion;
+  leiste.querySelector("span").textContent = text;
+  leiste.querySelector("button").classList.toggle("versteckt", !aktion);
+  leiste.classList.add("da");
+  leisteUhr = setTimeout(versteckeLeiste, dauer);
+}
+
+function versteckeLeiste() {
+  const leiste = holeLeiste();
+  clearTimeout(leisteUhr);
+  leiste.aktion = null;
+  leiste.classList.remove("da");
+}
+
+function zeigeRueckgaengig(text, aktion) {
+  zeigeLeiste(text, aktion, 5000);
+}
+
 
 // --- 1. Gedrückt halten zum Bestätigen (Löschen) ---
-// Der Knopf füllt sich 1,5 Sekunden lang von links nach rechts (Aussehen im CSS, Klasse „haelt“).
-// Lässt man früher los, läuft die Füllung zurück und nichts passiert.
-const HALTE_DAUER = 1500; // Millisekunden, passend zur transition im CSS
+// Die ganze Zeile füllt sich 1 Sekunde lang von links nach rechts (so sieht man es neben dem Daumen).
+// Lässt man früher los, läuft die Füllung zurück und nichts passiert. Danach gibt es „Rückgängig“.
+const HALTE_DAUER = 1000; // Millisekunden, passend zur transition im CSS
 
 function halteZumBestaetigen(knopf, beschreibung, aktion) {
   knopf.classList.add("halten");
-  knopf.setAttribute("aria-label", beschreibung + " – 1,5 Sekunden gedrückt halten");
+  knopf.setAttribute("aria-label", beschreibung + " – 1 Sekunde gedrückt halten");
   let uhr = null;
+  let flaeche = null; // was sich füllt: die Zeile, sonst der Knopf selbst
 
   const start = function () {
     if (uhr !== null) return; // läuft schon
-    knopf.classList.add("haelt");
+    flaeche = knopf.closest("li, .gym-edit-zeile") || knopf;
+    flaeche.classList.add("halte-flaeche");
+    flaeche.getBoundingClientRect(); // erst den leeren Zustand festhalten
+    flaeche.classList.add("haelt");
     uhr = setTimeout(function () {
       uhr = null;
-      knopf.classList.remove("haelt");
+      flaeche.classList.remove("haelt");
       aktion();
     }, HALTE_DAUER);
   };
   const abbrechen = function () {
     clearTimeout(uhr);
     uhr = null;
-    knopf.classList.remove("haelt");
+    if (flaeche) flaeche.classList.remove("haelt");
+  };
+  // Selbst zu früh losgelassen (nicht durch Scrollen): erklären, wie es geht
+  const losgelassen = function () {
+    if (uhr === null) return;
+    abbrechen();
+    const leiste = document.querySelector(".melde-leiste.da");
+    if (!leiste || !leiste.aktion) { // ein offenes „Rückgängig“ nicht verdrängen
+      zeigeLeiste("Zum Entfernen gedrückt halten", null, 2000);
+    }
   };
   const istTaste = function (ereignis) { return ereignis.key === "Enter" || ereignis.key === " "; };
 
@@ -43,7 +112,8 @@ function halteZumBestaetigen(knopf, beschreibung, aktion) {
       abbrechen();
     }
   });
-  for (const art of ["pointerup", "pointerleave", "pointercancel", "blur"]) {
+  knopf.addEventListener("pointerup", losgelassen);
+  for (const art of ["pointerleave", "pointercancel", "blur"]) {
     knopf.addEventListener(art, abbrechen);
   }
   // Tastatur: Enter oder Leertaste gedrückt halten
@@ -55,7 +125,7 @@ function halteZumBestaetigen(knopf, beschreibung, aktion) {
   knopf.addEventListener("keyup", function (ereignis) {
     if (!istTaste(ereignis)) return;
     ereignis.preventDefault();
-    abbrechen();
+    losgelassen();
   });
   // langes Drücken soll auf dem Handy kein Kontextmenü öffnen
   knopf.addEventListener("contextmenu", function (ereignis) { ereignis.preventDefault(); });
@@ -64,21 +134,53 @@ function halteZumBestaetigen(knopf, beschreibung, aktion) {
 
 // --- 2. Die Markierung hinter dem aktiven Reiter ---
 // Sie ist so breit wie die ganze Leiste und wird mit clip-path auf den aktiven Knopf zugeschnitten.
-// Beim Wechsel läuft die vordere Kante zuerst los, die hintere folgt: die Markierung dehnt sich kurz.
-let pillenBewegung = null;
-
-// Liest aus „inset(0px 12px 0px 40px round 14px)“ den linken und rechten Abstand
-function lesePille(clipPath) {
-  const treffer = clipPath.match(/inset\(([^)]*?)( round|\))/);
-  if (!treffer) return null;
-  const w = treffer[1].trim().split(/\s+/).map(parseFloat); // oben rechts unten links
-  const rechts = w.length > 1 ? w[1] : w[0];
-  const links = w.length > 3 ? w[3] : rechts;
-  return { links: links, rechts: rechts };
-}
+// Beide Kanten hängen an je einer Feder ohne Nachwippen. Die vordere ist straffer als die hintere,
+// darum dehnt sich die Markierung kurz. Wechselt man mitten in der Bewegung, behält jede Kante
+// ihre Geschwindigkeit und dreht weich um, statt schlagartig stehen zu bleiben.
+const FEDER_VORNE = 0.26;  // Sekunden: kleiner = schneller am Ziel
+const FEDER_HINTEN = 0.45;
+const pillenKanten = {
+  links: { x: 0, v: 0, ziel: 0, zeit: FEDER_VORNE },
+  rechts: { x: 0, v: 0, ziel: 0, zeit: FEDER_VORNE }
+};
+let pillenBild = null; // laufendes requestAnimationFrame
+let pillenZeit = 0;
 
 function pillenForm(links, rechts) {
   return "inset(0px " + rechts + "px 0px " + links + "px round 14px)";
+}
+
+// Rechnet eine Kante um dt Sekunden weiter (x = Ort, v = Geschwindigkeit)
+function federSchritt(kante, dt) {
+  const w = 2 * Math.PI / kante.zeit;
+  const abstand = kante.x - kante.ziel;
+  const c = kante.v + w * abstand;
+  const abklingen = Math.exp(-w * dt);
+  kante.x = kante.ziel + (abstand + c * dt) * abklingen;
+  kante.v = (kante.v - w * c * dt) * abklingen;
+}
+
+function setzeKante(kante) {
+  kante.x = kante.ziel;
+  kante.v = 0;
+}
+
+function zeichnePille() {
+  const pille = document.querySelector(".nav-pille");
+  const links = pillenKanten.links.x;
+  const rechts = Math.max(pillenKanten.rechts.x, links + 24);
+  pille.style.clipPath = pillenForm(links, pille.offsetWidth - rechts);
+}
+
+function laufePille(jetzt) {
+  const dt = Math.min(0.05, Math.max(0, (jetzt - pillenZeit) / 1000));
+  pillenZeit = jetzt;
+  const kanten = [pillenKanten.links, pillenKanten.rechts];
+  for (const kante of kanten) federSchritt(kante, dt);
+  const ruht = kanten.every(function (k) { return Math.abs(k.x - k.ziel) < 0.5 && Math.abs(k.v) < 5; });
+  if (ruht) kanten.forEach(setzeKante);
+  zeichnePille();
+  pillenBild = ruht ? null : requestAnimationFrame(laufePille);
 }
 
 function bewegePille(animiert) {
@@ -89,40 +191,32 @@ function bewegePille(animiert) {
     return;
   }
 
-  const ziel = {
-    links: knopf.offsetLeft + 6,
-    rechts: pille.offsetWidth - knopf.offsetLeft - knopf.offsetWidth + 6
-  };
-  // Wo ist sie gerade? (auch mitten in einer Bewegung – so ist sie unterbrechbar)
-  const jetzt = lesePille(getComputedStyle(pille).clipPath);
+  const links = knopf.offsetLeft + 6;
+  const rechts = knopf.offsetLeft + knopf.offsetWidth - 6;
   const warSichtbar = pille.classList.contains("da");
-  if (pillenBewegung) pillenBewegung.cancel();
-  pille.style.clipPath = pillenForm(ziel.links, ziel.rechts);
   pille.classList.add("da");
+  const k = pillenKanten;
+  if (animiert && warSichtbar && links === k.links.ziel && rechts === k.rechts.ziel) return; // derselbe Reiter
 
-  if (!animiert || !warSichtbar || !jetzt) return;
-  if (Math.abs(jetzt.links - ziel.links) < 1) return; // derselbe Reiter
-  if (wenigBewegung.matches) {
-    pillenBewegung = pille.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 120 });
+  const nachRechts = links > k.links.x;
+  k.links.ziel = links;
+  k.rechts.ziel = rechts;
+  if (!animiert || !warSichtbar || wenigBewegung.matches) {
+    cancelAnimationFrame(pillenBild);
+    pillenBild = null;
+    setzeKante(k.links);
+    setzeKante(k.rechts);
+    zeichnePille();
+    if (animiert && warSichtbar) pille.animate([{ opacity: 0 }, { opacity: 0.16 }], { duration: 120 });
     return;
   }
 
-  const nachRechts = ziel.links > jetzt.links;
-  const bremsen = function (t) { return 1 - Math.pow(1 - t, 3); }; // schnell los, sanft an
-  const bilder = [];
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24;
-    const vorne = bremsen(Math.min(1, t / 0.7));             // startet sofort
-    const hinten = bremsen(Math.max(0, (t - 0.22) / 0.78));  // folgt kurz danach
-    const anteilLinks = nachRechts ? hinten : vorne;
-    const anteilRechts = nachRechts ? vorne : hinten;
-    bilder.push({
-      clipPath: pillenForm(
-        jetzt.links + (ziel.links - jetzt.links) * anteilLinks,
-        jetzt.rechts + (ziel.rechts - jetzt.rechts) * anteilRechts)
-    });
+  k.links.zeit = nachRechts ? FEDER_HINTEN : FEDER_VORNE;
+  k.rechts.zeit = nachRechts ? FEDER_VORNE : FEDER_HINTEN;
+  if (pillenBild === null) {
+    pillenZeit = performance.now();
+    pillenBild = requestAnimationFrame(laufePille);
   }
-  pillenBewegung = pille.animate(bilder, { duration: 420, easing: "linear" });
 }
 
 window.addEventListener("resize", function () { bewegePille(false); });
@@ -131,7 +225,10 @@ window.addEventListener("resize", function () { bewegePille(false); });
 // --- 3. Lade-Platzhalter (Skeleton) mit Übergabe an den echten Inhalt ---
 // Der Inhalt braucht eine Hülle <div class="lade-huelle">. Platzhalter und Inhalt liegen darin
 // übereinander, darum springt beim Wechsel nichts.
+const SKELETT_WARTEN = 200; // ms: was schneller da ist, braucht keinen Platzhalter
+
 function raeumeSkelettAb(inhalt) {
+  clearTimeout(inhalt.skelettUhr);
   for (const rest of inhalt.parentElement.querySelectorAll(":scope > .skelett, :scope > .skelett-glanz")) {
     rest.remove();
   }
@@ -143,21 +240,24 @@ function raeumeSkelettAb(inhalt) {
 // formen: eine Liste von CSS-Klassen, ein grauer Block pro Eintrag
 function starteSkelett(inhalt, formen) {
   raeumeSkelettAb(inhalt);
-  const skelett = document.createElement("div");
-  skelett.className = "skelett";
-  skelett.setAttribute("aria-hidden", "true");
-  for (const form of formen) {
-    const block = document.createElement("div");
-    block.className = "skelett-block " + form;
-    skelett.append(block);
-  }
-  inhalt.classList.add("laedt");
-  inhalt.setAttribute("aria-busy", "true");
-  inhalt.parentElement.append(skelett);
+  inhalt.skelettUhr = setTimeout(function () {
+    const skelett = document.createElement("div");
+    skelett.className = "skelett";
+    skelett.setAttribute("aria-hidden", "true");
+    for (const form of formen) {
+      const block = document.createElement("div");
+      block.className = "skelett-block " + form;
+      skelett.append(block);
+    }
+    inhalt.classList.add("laedt");
+    inhalt.setAttribute("aria-busy", "true");
+    inhalt.parentElement.append(skelett);
+  }, SKELETT_WARTEN);
 }
 
 // Daten sind da: ein letzter Schimmer fährt von links nach rechts und deckt den Inhalt auf
 function deckeAuf(inhalt) {
+  clearTimeout(inhalt.skelettUhr); // war schnell genug: es gab nie einen Platzhalter
   const huelle = inhalt.parentElement;
   const skelett = huelle.querySelector(":scope > .skelett");
   if (!skelett || !inhalt.classList.contains("laedt")) return;
@@ -173,7 +273,7 @@ function deckeAuf(inhalt) {
   const glanz = document.createElement("div");
   glanz.className = "skelett-glanz";
   huelle.append(glanz);
-  const art = { duration: 600, easing: "ease-in-out", fill: "forwards" };
+  const art = { duration: 300, easing: "ease-out", fill: "forwards" };
   const auf = inhalt.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)" }], art);
   skelett.animate([{ clipPath: "inset(0 0 0 0%)" }, { clipPath: "inset(0 0 0 100%)" }], art);
   glanz.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0%)" }], art);
@@ -330,10 +430,15 @@ function oeffneMenue(knopf, optionen) {
     menue.getBoundingClientRect(); // Startzustand festhalten, sonst gäbe es keine Bewegung
   }
   clearTimeout(menue.uhr);
+  // Unsichtbare Fläche hinter dem Menü: fängt das Tippen daneben ab, damit darunter nichts auslöst
+  const schutz = document.createElement("div");
+  schutz.className = "menue-schutz";
+  schutz.addEventListener("click", schliesseMenue);
+  document.body.append(schutz);
   menue.inert = false;
   menue.classList.add("offen");
   knopf.setAttribute("aria-expanded", "true");
-  offenesMenue = { knopf: knopf, menue: menue };
+  offenesMenue = { knopf: knopf, menue: menue, schutz: schutz };
 
   let ziel = null;
   for (const eintrag of menue.children) {
@@ -367,18 +472,14 @@ function schliesseMenue() {
   if (!offenesMenue) return;
   const menue = offenesMenue.menue;
   offenesMenue.knopf.setAttribute("aria-expanded", "false");
+  offenesMenue.schutz.remove();
   offenesMenue = null;
   menue.inert = true;
   menue.classList.remove("offen");           // läuft rückwärts (im CSS etwas schneller)
   menue.uhr = setTimeout(function () { menue.remove(); }, 200);
 }
 
-// Tippen daneben oder Escape schließt das Menü; Pfeiltasten wandern darin
-document.addEventListener("pointerdown", function (ereignis) {
-  if (offenesMenue && !offenesMenue.menue.contains(ereignis.target) && ereignis.target !== offenesMenue.knopf) {
-    schliesseMenue();
-  }
-});
+// Escape schließt das Menü; Pfeiltasten wandern darin (Tippen daneben: siehe „menue-schutz“)
 document.addEventListener("keydown", function (ereignis) {
   if (!offenesMenue) return;
   const eintraege = Array.from(offenesMenue.menue.children);

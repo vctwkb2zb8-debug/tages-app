@@ -313,9 +313,17 @@ function benenneHabitUm(id) {
 
 function entferneHabit(id) {
   const habits = ladeHabits();
-  const uebrig = habits.filter(function (h) { return h.id !== id; });
-  speichern("checkliste-punkte", uebrig);
+  const stelle = habits.findIndex(function (h) { return h.id === id; });
+  if (stelle === -1) return;
+  const habit = habits[stelle];
+  speichern("checkliste-punkte", habits.filter(function (h) { return h.id !== id; }));
   zeigeHabits();
+  zeigeRueckgaengig("„" + habit.name + "“ entfernt", function () {
+    const liste = ladeHabits().slice();
+    liste.splice(stelle, 0, habit); // wieder an die alte Stelle; der Verlauf hängt an der id
+    speichern("checkliste-punkte", liste);
+    zeigeHabits();
+  });
 }
 
 // Knopf „Habits bearbeiten“: blendet ✏️/✕ und das Hinzufügen-Formular ein und aus
@@ -1426,7 +1434,7 @@ function zeigeGymBearbeiten(plan, einheit) {
   nameLabel.append(nameText, nameFeld);
   const haltenHinweis = document.createElement("p");
   haltenHinweis.className = "hinweis";
-  haltenHinweis.textContent = "Zum Entfernen das Kreuz 1,5 Sekunden gedrückt halten. Bisherige Einträge bleiben gespeichert.";
+  haltenHinweis.textContent = "Zum Entfernen das Kreuz 1 Sekunde gedrückt halten. Bisherige Einträge bleiben gespeichert.";
   liste.append(nameLabel, haltenHinweis);
 
   uebungen.forEach(function (uebung, i) {
@@ -1491,11 +1499,18 @@ function verschiebeGymUebung(einheit, id, richtung) {
 
 function entferneGymUebung(einheit, id) {
   const plan = ladeGymPlan();
-  const uebung = plan[einheit].uebungen.find(function (u) { return u.id === id; });
-  if (!uebung) return;
-  plan[einheit].uebungen = plan[einheit].uebungen.filter(function (u) { return u.id !== id; });
+  const stelle = plan[einheit].uebungen.findIndex(function (u) { return u.id === id; });
+  if (stelle === -1) return;
+  const uebung = plan[einheit].uebungen.splice(stelle, 1)[0];
   speichereGymPlan(plan);
   zeigeGym();
+  zeigeRueckgaengig("„" + uebung.name + "“ entfernt", function () {
+    const neu = ladeGymPlan();
+    if (!neu[einheit]) return;
+    neu[einheit].uebungen.splice(stelle, 0, uebung);
+    speichereGymPlan(neu);
+    zeigeGym();
+  });
 }
 
 // Formular für eine Übung. uebung = null → neue Übung anlegen
@@ -2964,7 +2979,7 @@ function bodyKachel(kennzahl, verlauf) {
   kachel.addEventListener("click", function () {
     bodyAuswahl = kennzahl.feld;
     zeigeBody();
-    document.getElementById("body-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("body-detail").scrollIntoView({ behavior: scrollArt(), block: "start" });
   });
   return kachel;
 }
@@ -3322,9 +3337,16 @@ document.getElementById("auto-speichern").addEventListener("click", async functi
 });
 
 halteZumBestaetigen(document.getElementById("auto-entfernen"), "Schlüssel entfernen", function () {
+  const schluessel = laden("github-schluessel", "");
+  const fehler = laden("auto-fehler", "");
   localStorage.removeItem("github-schluessel");
   localStorage.removeItem("auto-fehler");
   zeigeAutoStatus();
+  zeigeRueckgaengig("Schlüssel entfernt", function () {
+    speichern("github-schluessel", schluessel);
+    if (fehler) speichern("auto-fehler", fehler);
+    zeigeAutoStatus();
+  });
 });
 
 // Knopf „Aus Mail einfügen“: erst die Zwischenablage versuchen, sonst ein Textfeld zeigen
@@ -3334,7 +3356,7 @@ function zeigeMailMeldung(text, istFehler) {
   meldung.classList.toggle("fehler", Boolean(istFehler));
   if (text) {
     document.activeElement.blur(); // Tastatur schließen, damit die Meldung nicht verdeckt ist
-    meldung.scrollIntoView({ block: "center", behavior: "smooth" });
+    meldung.scrollIntoView({ block: "center", behavior: scrollArt() });
   }
 }
 
@@ -3600,7 +3622,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v21";
+const APP_VERSION = "v22";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

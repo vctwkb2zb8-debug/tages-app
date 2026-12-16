@@ -1789,30 +1789,93 @@ nav button.aktiv {
 
 /* ===== Bewegung (dazu gehört bewegung.js) ===== */
 
-/* 1. Gedrückt halten zum Löschen: Füllung wächst von links */
+/* Antippen: Knöpfe geben sofort nach und federn beim Loslassen zurück */
+button {
+  transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+}
+
+button:active {
+  transform: scale(0.96);
+  transition-duration: 0.05s;
+}
+
+/* gesperrte Knöpfe nicht; der Menü-Knopf auch nicht, sonst säße sein Menü leicht verschoben */
+button:disabled:active,
+.menue-knopf:active {
+  transform: none;
+}
+
+/* 1. Gedrückt halten zum Löschen: Füllung wächst von links durch die ganze Zeile */
 .halten {
-  position: relative;
-  overflow: hidden;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-.halten::after {
+.halte-flaeche {
+  position: relative;
+  overflow: hidden;
+}
+
+.halte-flaeche::after {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--warnung);
-  opacity: 0.45;
+  opacity: 0.3;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.25s ease-out;   /* losgelassen: zügig zurück */
   pointer-events: none;
 }
 
-.halten.haelt::after {
+.halte-flaeche.haelt::after {
   transform: scaleX(1);
-  transition: transform 1.5s linear;      /* gleich lang wie HALTE_DAUER */
+  transition: transform 1s linear;        /* gleich lang wie HALTE_DAUER */
+}
+
+/* Leiste mit Hinweis oder „Rückgängig“, gleitet von unten herein */
+.melde-leiste {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 70px);
+  z-index: 8;
+  max-width: 420px;
+  min-height: 54px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  background: var(--flaeche-hell);
+  border: 1px solid var(--rand-stark);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px);
+  transition: opacity 0.2s, transform 0.2s ease-out, visibility 0s 0.2s;
+}
+
+.melde-leiste.da {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.2s, transform 0.2s ease-out;
+}
+
+.melde-leiste button {
+  flex: none;
+  font-weight: 600;
+  background: var(--flaeche);
+}
+
+/* läuft gerade der Pausen-Timer, rückt die Leiste darüber */
+body:has(#pause:not(.versteckt)) .melde-leiste {
+  bottom: calc(env(safe-area-inset-bottom) + 136px);
 }
 
 /* 2. Markierung hinter dem aktiven Reiter */
@@ -1958,6 +2021,12 @@ nav button {
   color: var(--text-leise);
 }
 
+.menue-schutz {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+}
+
 .menue {
   position: fixed;
   z-index: 10;
@@ -1995,17 +2064,26 @@ nav button {
 
 /* „Bewegung reduzieren“: nichts wandert oder wächst mehr, höchstens kurzes Ein- und Ausblenden */
 @media (prefers-reduced-motion: reduce) {
-  .halten::after {
+  button:active {
+    transform: none;
+  }
+
+  .halte-flaeche::after {
     transform: none;
     opacity: 0;
     transition: opacity 0.1s;
   }
 
-  /* die Haltezeit bleibt als Schutz; statt der Welle wird der Knopf nur langsam farbig */
-  .halten.haelt::after {
+  /* die Haltezeit bleibt als Schutz; statt der Welle wird die Zeile nur langsam farbig */
+  .halte-flaeche.haelt::after {
     transform: none;
-    opacity: 0.45;
-    transition: opacity 1.5s linear;
+    opacity: 0.3;
+    transition: opacity 1s linear;
+  }
+
+  .melde-leiste,
+  .melde-leiste.da {
+    transform: none;
   }
 
   .skelett-block::after {

@@ -40,7 +40,7 @@ Speicher-Schlüssel: `checkliste-punkte` (Liste der Habits, alter Name bewusst b
 - die Daten einen Neustart (App schließen, Handy neu starten) überleben,
 - Lars jeden Teil des Codes grob erklären kann.
 
-**Animationen (`bewegung.js`, lädt vor `app.js`):** Löschen = 1,5 s gedrückt halten (`halteZumBestaetigen`, statt `confirm`); gleitende Markierung in der unteren Leiste (`bewegePille`); Lade-Platzhalter (`starteSkelett`/`deckeAuf`, Hülle `.lade-huelle`); „App aktualisieren“ als Fortschrittsbalken (`fortschrittsKnopf`, Entwürfe in `ENTWURF_FELDER`); Auswahlmenü statt `<select>` (`menueKnopf`). Regeln: nur transform/opacity/clip-path, unterbrechbar, bei „Bewegung reduzieren“ stark zurückgenommen. Neue Programm-Datei → in die Liste im Aktualisieren-Knopf und in `service-worker.js` eintragen.
+**Animationen (`bewegung.js`, lädt vor `app.js`):** Löschen = 1 s gedrückt halten, die ganze Zeile füllt sich (`halteZumBestaetigen`, statt `confirm`), danach 5 s „Rückgängig“ (`zeigeRueckgaengig`); Knöpfe geben beim Antippen nach; scrollen mit `scrollArt()`; gleitende Markierung in der unteren Leiste (`bewegePille`, Federn ohne Nachwippen); Lade-Platzhalter (`starteSkelett`/`deckeAuf`, Hülle `.lade-huelle`); „App aktualisieren“ als Fortschrittsbalken (`fortschrittsKnopf`, Entwürfe in `ENTWURF_FELDER`); Auswahlmenü statt `<select>` (`menueKnopf`). Regeln: nur transform/opacity/clip-path, unterbrechbar, bei „Bewegung reduzieren“ stark zurückgenommen. Neue Programm-Datei → in die Liste im Aktualisieren-Knopf und in `service-worker.js` eintragen.
 
 ## Lernmodus (wichtigste Regel!)
 Lars lernt programmieren. Claude baut die App **mit** ihm, nicht **für** ihn.
