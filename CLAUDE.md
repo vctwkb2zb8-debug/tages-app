@@ -42,6 +42,8 @@ Speicher-Schlüssel: `checkliste-punkte` (Liste der Habits, alter Name bewusst b
 
 **Animationen (`bewegung.js`, lädt vor `app.js`):** Löschen = 1 s gedrückt halten, die ganze Zeile füllt sich (`halteZumBestaetigen`, statt `confirm`), danach 5 s „Rückgängig“ (`zeigeRueckgaengig`); Knöpfe geben beim Antippen nach; scrollen mit `scrollArt()`; gleitende Markierung in der unteren Leiste (`bewegePille`, Federn ohne Nachwippen; gleitet auch bei „Bewegung reduzieren“, dann kurz und ohne Dehnung, Wunsch von Lars); Lade-Platzhalter (`starteSkelett`/`deckeAuf`, Hülle `.lade-huelle`); „App aktualisieren“ als Fortschrittsbalken (`fortschrittsKnopf`, Entwürfe in `ENTWURF_FELDER`); Auswahlmenü statt `<select>` (`menueKnopf`). Regeln: nur transform/opacity/clip-path, unterbrechbar, bei „Bewegung reduzieren“ stark zurückgenommen. Neue Programm-Datei → in die Liste im Aktualisieren-Knopf und in `service-worker.js` eintragen.
 
+**Klimmzug (`klimmzug.js`, seit v24):** Läuft die Satzpause ab, zieht sich ein schwarzes Strichmännchen an den oberen Bildschirmrand und zieht mit den Füßen eine beige Seite hoch; darauf ploppt „Pause vorbei – nächster Satz!“ auf (`KLIMMZUG_ANZEIGE` = 3 Sekunden, Antippen schließt). Alle Haltungen werden aus der Höhe der Schultern berechnet (Zeiten in `stationen`). Läuft auch bei „Bewegung reduzieren“, weil die Figur die eigentliche Funktion ist (SVG wird je Bild neu gezeichnet).
+
 ## Lernmodus (wichtigste Regel!)
 Lars lernt programmieren. Claude baut die App **mit** ihm, nicht **für** ihn.
 - Jeden Schritt kurz und einfach erklären (Deutsch, keine unnötigen Fachbegriffe; neue Begriffe einmal erklären).

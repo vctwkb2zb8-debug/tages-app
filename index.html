@@ -215,6 +215,19 @@
     <button id="pause-ueberspringen" type="button">Überspringen</button>
   </div>
 
+  <!-- Ende der Pause: ganzer Bildschirm, klimmzug.js zeichnet das Männchen.
+       Zuerst ein heller Rand (damit er auch auf Schwarz zu sehen ist), darüber er selbst. -->
+  <div id="klimmzug" class="versteckt" role="alert">
+    <svg aria-hidden="true">
+      <rect class="klimmzug-seite" x="0"/>
+      <path class="klimmzug-rand"/>
+      <circle class="klimmzug-rand"/>
+      <path class="klimmzug-koerper"/>
+      <circle class="klimmzug-kopf"/>
+    </svg>
+    <p id="klimmzug-text"></p>
+  </div>
+
   <!-- Einstellungen: erreichbar über das Zahnrad. Alles wird nur auf diesem Gerät gespeichert. -->
   <section id="einstellungen">
     <div class="kopfzeile">
@@ -309,6 +322,7 @@
 
   <!-- Das JavaScript kommt ganz ans Ende, damit die Bereiche schon geladen sind -->
   <script src="bewegung.js"></script>
+  <script src="klimmzug.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
