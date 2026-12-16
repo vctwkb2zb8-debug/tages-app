@@ -332,11 +332,29 @@ nav button.aktiv {
 
 
 /* ===== Kopfzeile: Überschrift links, Knopf rechts ===== */
+/* Die Überschrift jedes Reiters steht in der Mitte */
+section > h2,
+.kopfzeile h2 {
+  text-align: center;
+}
+
+#heute-datum,
+#body-stand {
+  text-align: center;           /* die Zeile darunter gehört dazu */
+}
+
 .kopfzeile {
+  position: relative;            /* daran richtet sich der Knopf rechts aus */
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  min-height: 38px;
+}
+
+/* Knopf in der Kopfzeile: rechts, ohne die Überschrift aus der Mitte zu schieben */
+.kopfzeile .symbolknopf {
+  position: absolute;
+  right: 0;
 }
 
 .kopfzeile h2 {
@@ -1982,6 +2000,7 @@ button.body-kachel {
 
 /* Body: runder Knopf zum Aktualisieren, der Pfeil dreht sich beim Laden */
 #body-aktualisieren.dreht svg {
+  transform-origin: 50% 54%;   /* Mitte des Pfeil-Kreises, sonst eiert er */
   animation: drehen 0.9s linear infinite;
 }
 
