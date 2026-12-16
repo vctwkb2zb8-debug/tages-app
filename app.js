@@ -3332,7 +3332,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v34";
+const APP_VERSION = "v35";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3443,6 +3443,7 @@ function zeigeBereich(name) {
   }
   bewegePille(true); // Markierung zum aktiven Reiter gleiten lassen (bewegung.js)
   schliesseMenue();
+  ruhePerle(); // die Scroll-Anzeige gehört zum alten Bereich
 
   // 4. Die Startseite jedes Mal neu berechnen – in den anderen Bereichen kann sich ja was geändert haben
   if (name === "heute") {

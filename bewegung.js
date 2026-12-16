@@ -1,4 +1,4 @@
-// ===== Bewegung: die fünf Animationen der App =====
+// ===== Bewegung: die Animationen der App =====
 // Diese Datei lädt VOR app.js und stellt nur Werkzeuge bereit; app.js benutzt sie.
 // Alle Bewegungen laufen über transform, opacity oder clip-path (das kann das Handy flüssig),
 // lassen sich jederzeit unterbrechen und werden bei „Bewegung reduzieren“ stark zurückgenommen.
@@ -514,3 +514,145 @@ const rueckeMenueNach = function () {
 };
 window.addEventListener("resize", rueckeMenueNach);
 window.addEventListener("scroll", rueckeMenueNach, { passive: true });
+
+
+// --- 6. Scroll-Perle: eigene Anzeige statt des grauen Balkens rechts ---
+// Eine kleine Kapsel in der Akzentfarbe. Sie folgt dem Scrollen genau, zieht bei Tempo einen
+// Schweif hinter sich her, staucht sich an den Enden und lässt sich greifen und ziehen.
+const PERLE_LAENGE = 30;   // Länge in Ruhe (px)
+const PERLE_SCHWEIF = 46;  // längster Schweif (px)
+const PERLE_WARTEN = 900;  // Millisekunden Ruhe, dann blendet sie aus
+
+const perleSpur = document.createElement("div");  // feine Linie: der ganze Weg
+const perleBild = document.createElement("div");  // die Perle (so hoch wie der Weg, sichtbar ist ein Ausschnitt)
+const perleGriff = document.createElement("div"); // unsichtbare, größere Fläche für den Finger
+perleSpur.className = "scroll-spur";
+perleBild.className = "scroll-perle";
+perleGriff.className = "scroll-griff";
+for (const teil of [perleSpur, perleBild, perleGriff]) {
+  teil.setAttribute("aria-hidden", "true");
+  document.body.append(teil);
+}
+
+let perleRoller = null;    // was gerade gescrollt wird: die Seite oder eine Einstellungs-Seite
+let perleStelle = 0;       // Scroll-Stand beim letzten Mal (für das Tempo)
+let perleBewegtUm = 0;
+let perleRuheBis = 0;      // bis dahin Sprünge ignorieren (Reiterwechsel)
+let perleUhr = null;
+let perleLaeuft = false;
+let perleGegriffen = false;
+let perleAbstand = 0;      // wo der Finger die Perle gepackt hat
+const perleSchweif = { x: 0, v: 0, ziel: 0, zeit: 0.22 }; // positiv = Schweif nach oben
+
+function perleWegLaenge() {
+  return perleRoller.scrollHeight - perleRoller.clientHeight;
+}
+
+function zeichnePerle() {
+  if (!perleRoller) return;
+  const max = perleWegLaenge();
+  const stelle = perleRoller.scrollTop;
+  const bahn = perleBild.offsetHeight;
+  // Über den Rand hinaus gezogen (Gummiband)? Dann staucht sich die Perle.
+  const ueber = stelle < 0 ? -stelle : Math.max(0, stelle - max);
+  const laenge = Math.max(10, PERLE_LAENGE - ueber * 0.25);
+  const oben = Math.min(1, Math.max(0, stelle / max)) * (bahn - laenge);
+  const von = Math.max(0, oben - Math.max(0, perleSchweif.x));
+  const bis = Math.min(bahn, oben + laenge + Math.max(0, -perleSchweif.x));
+  perleBild.style.clipPath = "inset(" + von + "px 0 " + (bahn - bis) + "px " +
+    (perleGegriffen ? 0 : 3) + "px round 4px)";
+  perleGriff.style.transform = "translateY(" + (oben + laenge / 2 - perleGriff.offsetHeight / 2) + "px)";
+}
+
+// Lässt den Schweif weich nachfedern, bis er wieder eingezogen ist
+function perleAnimiere() {
+  if (perleLaeuft) return;
+  perleLaeuft = true;
+  let davor = performance.now();
+  const schritt = function (jetzt) {
+    const dt = Math.min(0.032, Math.max(0, (jetzt - davor) / 1000));
+    davor = jetzt;
+    if (performance.now() - perleBewegtUm > 60) perleSchweif.ziel = 0;
+    federSchritt(perleSchweif, dt);
+    const fertig = perleSchweif.ziel === 0 &&
+      Math.abs(perleSchweif.x) < 0.5 && Math.abs(perleSchweif.v) < 5;
+    if (fertig) {
+      perleSchweif.x = 0;
+      perleSchweif.v = 0;
+      perleLaeuft = false;
+    }
+    zeichnePerle();
+    if (!fertig) requestAnimationFrame(schritt);
+  };
+  requestAnimationFrame(schritt);
+}
+
+function zeigePerle() {
+  for (const teil of [perleSpur, perleBild, perleGriff]) teil.classList.add("da");
+  clearTimeout(perleUhr);
+  if (!perleGegriffen) perleUhr = setTimeout(versteckePerle, PERLE_WARTEN);
+}
+
+function versteckePerle() {
+  clearTimeout(perleUhr);
+  for (const teil of [perleSpur, perleBild, perleGriff]) teil.classList.remove("da");
+}
+
+// Beim Reiterwechsel springt die Seite nach oben – dabei soll nichts aufblitzen
+function ruhePerle() {
+  perleRuheBis = performance.now() + 150;
+  versteckePerle();
+}
+
+// „capture“: so kommen auch die Scroll-Meldungen der Einstellungs-Seiten hier an
+document.addEventListener("scroll", function (ereignis) {
+  let roller = null;
+  if (ereignis.target === document) roller = document.scrollingElement;
+  else if (ereignis.target.classList.contains("einst-seite")) roller = ereignis.target;
+  if (!roller || performance.now() < perleRuheBis) return; // z. B. die Verlaufstabelle seitwärts
+
+  const jetzt = performance.now();
+  if (roller !== perleRoller) {
+    perleRoller = roller;
+    perleStelle = roller.scrollTop;
+  }
+  if (perleWegLaenge() < 60) return; // kaum etwas zu scrollen
+
+  const tempo = (roller.scrollTop - perleStelle) / Math.max(8, jetzt - perleBewegtUm); // px pro ms
+  perleStelle = roller.scrollTop;
+  perleBewegtUm = jetzt;
+  perleSchweif.ziel = wenigBewegung.matches || perleGegriffen ? 0
+    : Math.max(-PERLE_SCHWEIF, Math.min(PERLE_SCHWEIF, tempo * 22));
+
+  zeigePerle();
+  zeichnePerle();
+  perleAnimiere();
+}, { capture: true, passive: true });
+
+// Greifen und ziehen: die Perle bleibt unter dem Finger, die Seite läuft mit
+perleGriff.addEventListener("pointerdown", function (ereignis) {
+  ereignis.preventDefault();
+  perleGriff.setPointerCapture(ereignis.pointerId);
+  perleGegriffen = true;
+  const r = perleGriff.getBoundingClientRect();
+  perleAbstand = ereignis.clientY - (r.top + r.height / 2);
+  perleSchweif.ziel = 0;
+  zeigePerle();
+  zeichnePerle(); // sofort dicker werden
+});
+
+perleGriff.addEventListener("pointermove", function (ereignis) {
+  if (!perleGegriffen) return;
+  const mitte = ereignis.clientY - perleAbstand - perleSpur.getBoundingClientRect().top;
+  const anteil = (mitte - PERLE_LAENGE / 2) / (perleBild.offsetHeight - PERLE_LAENGE);
+  perleRoller.scrollTop = Math.min(1, Math.max(0, anteil)) * perleWegLaenge();
+});
+
+function lassePerleLos() {
+  if (!perleGegriffen) return;
+  perleGegriffen = false;
+  zeigePerle();
+  zeichnePerle();
+}
+perleGriff.addEventListener("pointerup", lassePerleLos);
+perleGriff.addEventListener("pointercancel", lassePerleLos);
