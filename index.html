@@ -224,17 +224,20 @@
   </div>
 
   <!-- Ende der Pause: ganzer Bildschirm, klimmzug.js zeichnet alles.
-       Unten die hochgezogene Seite, darüber das Männchen (erst heller Rand,
-       damit man ihn auch auf Schwarz sieht), ganz oben die Nachricht. -->
+       Unten die hochgezogene Seite, darüber das Klimmzug-Männchen,
+       dann der Gewichtheber, ganz oben die Nachricht. -->
   <div id="klimmzug" class="versteckt" role="alert">
     <svg aria-hidden="true">
       <path class="klimmzug-seite"/>
     </svg>
     <svg id="klimmzug-figur" aria-hidden="true">
-      <path class="klimmzug-rand"/>
-      <circle class="klimmzug-rand"/>
       <path class="klimmzug-koerper"/>
       <circle class="klimmzug-kopf"/>
+    </svg>
+    <svg id="klimmzug-heber" aria-hidden="true">
+      <path class="klimmzug-koerper"/>
+      <circle class="klimmzug-kopf"/>
+      <path class="klimmzug-scheiben"/>
     </svg>
     <p id="klimmzug-text"></p>
   </div>

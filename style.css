@@ -16,13 +16,16 @@
   --rand-stark: #3d3d3d;      /* Rand von Knöpfen */
   --leiste: rgba(14, 14, 14, 0.94);   /* untere Leiste und Pausen-Timer */
   --radius: 12px;
-  --klimmzug-seite: #d8c8a2;  /* Ende der Satzpause, in beiden Modi beige */
+  --klimmzug-seite: #000000;  /* Ende der Satzpause: schwarze Seite, weiße Männchen */
+  --klimmzug-strich: #ffffff;
   color-scheme: dark;         /* Datumsauswahl & Tastatur passend zum Modus */
 }
 
 /* Heller Modus (Handy auf „hell“): gleiche Namen, andere Farben – schwarz auf weiß */
 @media (prefers-color-scheme: light) {
   :root {
+    --klimmzug-seite: #ffffff;  /* hell: weiße Seite, schwarze Männchen */
+    --klimmzug-strich: #000000;
     --hintergrund: #ffffff;
     --flaeche: #f3f3f2;
     --flaeche-hell: #e8e8e6;
@@ -1339,15 +1342,12 @@ nav button.aktiv {
   font-variant-numeric: tabular-nums;   /* Ziffern gleich breit, damit nichts wackelt */
 }
 
-/* Pause vorbei: Leiste im Akzent */
+/* Pause vorbei: die Leiste blendet schnell aus, die Klimmzug-Seite übernimmt */
 #pause.vorbei {
-  background: var(--klimmzug-seite);
-  color: #0a0a0a;
-}
-
-#pause.vorbei button {
-  background: rgba(0, 0, 0, 0.15);
-  color: #0a0a0a;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
 }
 
 
@@ -1366,31 +1366,30 @@ nav button.aktiv {
   height: 100%;
 }
 
-/* die Seite, die er hochzieht – gleiche Farbe wie die Leiste „Pause vorbei“ */
+/* die Seite, die er hochzieht. Die feine Linie macht die Kante sichtbar */
 .klimmzug-seite {
   fill: var(--klimmzug-seite);
-}
-
-/* heller Rand um das Männchen, sonst sieht man Schwarz auf Schwarz nicht */
-.klimmzug-rand {
-  fill: none;
-  stroke: #f4efe2;
-  stroke-width: 12;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke: var(--klimmzug-strich);
+  stroke-width: 2;
+  stroke-opacity: 0.35;
 }
 
 .klimmzug-koerper,
-.klimmzug-kopf {
+.klimmzug-kopf,
+.klimmzug-scheiben {
   fill: none;
-  stroke: #000000;
-  stroke-width: 7;
+  stroke: var(--klimmzug-strich);
+  stroke-width: 6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .klimmzug-kopf {
-  fill: #000000;
+  fill: var(--klimmzug-strich);
+}
+
+.klimmzug-scheiben {
+  stroke-width: 9;             /* die Hantelscheiben sind dicker */
 }
 
 /* Die Nachricht: Ort und Größe setzt klimmzug.js beim Hochziehen */
@@ -1408,7 +1407,7 @@ nav button.aktiv {
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: #0a0a0a;
+  color: var(--klimmzug-strich);
 }
 
 /* Beim Schließen verblassen Männchen und Text, Tippen trifft schon wieder die App */
@@ -1417,11 +1416,13 @@ nav button.aktiv {
 }
 
 #klimmzug-figur,
+#klimmzug-heber,
 #klimmzug-text {
   transition: opacity 0.2s;
 }
 
 #klimmzug.zu #klimmzug-figur,
+#klimmzug.zu #klimmzug-heber,
 #klimmzug.zu #klimmzug-text {
   opacity: 0;
 }

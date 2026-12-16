@@ -1379,11 +1379,10 @@ function zeigePause() {
     return;
   }
 
-  // Pause vorbei: kurz vibrieren (falls das Handy das kann), dann zieht das
-  // Klimmzug-Männchen die Nachricht hoch (klimmzug.js). Danach verschwindet auch die Leiste.
+  // Pause vorbei: kurz vibrieren (falls das Handy das kann), die Leiste blendet aus und das
+  // Klimmzug-Männchen zieht von unten die Nachricht hoch (klimmzug.js).
   clearInterval(pauseUhr);
-  text.textContent = "Pause vorbei";
-  knopf.textContent = "OK";
+  text.textContent = "Pause 0:00";
   leiste.classList.add("vorbei");
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   zeigeKlimmzug("Pause vorbei\nNächster Satz!", beendePause);
@@ -3185,7 +3184,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v27";
+const APP_VERSION = "v28";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
