@@ -61,14 +61,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Begrüßung: klein und leise über der großen Überschrift */
-h1 {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-leise);
-  margin: 0 0 4px;
-}
-
 h2 {
   font-size: 32px;
   font-weight: 600;

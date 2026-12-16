@@ -139,12 +139,14 @@ function halteZumBestaetigen(knopf, beschreibung, aktion) {
 // ihre Geschwindigkeit und dreht weich um, statt schlagartig stehen zu bleiben.
 const FEDER_VORNE = 0.26;  // Sekunden: kleiner = schneller am Ziel
 const FEDER_HINTEN = 0.45;
+const FEDER_KURZ = 0.18;
 const pillenKanten = {
   links: { x: 0, v: 0, ziel: 0, zeit: FEDER_VORNE },
   rechts: { x: 0, v: 0, ziel: 0, zeit: FEDER_VORNE }
 };
 let pillenBild = null; // laufendes requestAnimationFrame
 let pillenZeit = 0;
+let pillenLeiste = 0; // Breite der Leiste beim letzten Stellen
 
 function pillenForm(links, rechts) {
   return "inset(0px " + rechts + "px 0px " + links + "px round 14px)";
@@ -195,31 +197,39 @@ function bewegePille(animiert) {
   const rechts = knopf.offsetLeft + knopf.offsetWidth - 6;
   const warSichtbar = pille.classList.contains("da");
   pille.classList.add("da");
+  pillenLeiste = pille.offsetWidth;
   const k = pillenKanten;
   if (animiert && warSichtbar && links === k.links.ziel && rechts === k.rechts.ziel) return; // derselbe Reiter
 
   const nachRechts = links > k.links.x;
   k.links.ziel = links;
   k.rechts.ziel = rechts;
-  if (!animiert || !warSichtbar || wenigBewegung.matches) {
+  if (!animiert || !warSichtbar) {
     cancelAnimationFrame(pillenBild);
     pillenBild = null;
     setzeKante(k.links);
     setzeKante(k.rechts);
     zeichnePille();
-    if (animiert && warSichtbar) pille.animate([{ opacity: 0 }, { opacity: 0.16 }], { duration: 120 });
     return;
   }
 
-  k.links.zeit = nachRechts ? FEDER_HINTEN : FEDER_VORNE;
-  k.rechts.zeit = nachRechts ? FEDER_VORNE : FEDER_HINTEN;
+  if (wenigBewegung.matches) { // „Bewegung reduzieren“: nur kurz hinübergleiten, ohne Dehnung
+    k.links.zeit = k.rechts.zeit = FEDER_KURZ;
+  } else {
+    k.links.zeit = nachRechts ? FEDER_HINTEN : FEDER_VORNE;
+    k.rechts.zeit = nachRechts ? FEDER_VORNE : FEDER_HINTEN;
+  }
   if (pillenBild === null) {
     pillenZeit = performance.now();
     pillenBild = requestAnimationFrame(laufePille);
   }
 }
 
-window.addEventListener("resize", function () { bewegePille(false); });
+// Nur neu stellen, wenn sich die Breite ändert. Safari meldet „resize“ auch, wenn bloß seine
+// Werkzeugleiste auf- oder zugeht – das darf die laufende Bewegung nicht abbrechen.
+window.addEventListener("resize", function () {
+  if (document.querySelector(".nav-pille").offsetWidth !== pillenLeiste) bewegePille(false);
+});
 
 
 // --- 3. Lade-Platzhalter (Skeleton) mit Übergabe an den echten Inhalt ---
