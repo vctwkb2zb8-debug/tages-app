@@ -7,13 +7,14 @@
 // kümmert sich nur um die Programm-Dateien.
 
 // Name des Lagers. Bei neuen Dateien die Nummer erhöhen, dann räumt er das alte weg.
-const LAGER = "tages-app-v19";
+const LAGER = "tages-app-v20";
 
 // Diese Dateien braucht die App, um offline zu laufen
 const DATEIEN = [
   "./",
   "./index.html",
   "./style.css",
+  "./bewegung.js",
   "./app.js",
   "./manifest.json",
   "./icon-192.png",

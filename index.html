@@ -67,6 +67,7 @@
     <p class="hinweis">Tippen: leer → ✓ erledigt → ½ teilweise → leer</p>
     <!-- Die Habits füllt app.js hier automatisch hinein -->
     <ul id="habit-liste"></ul>
+    <p id="habit-halten-hinweis" class="hinweis versteckt">Zum Entfernen das Kreuz 1,5 Sekunden gedrückt halten.</p>
 
     <!-- Tägliches Glücks-Rating -->
     <div id="happy">
@@ -155,7 +156,7 @@
     <h2>Body</h2>
     <p id="body-stand" class="hinweis"></p>
     <button id="body-aktualisieren" class="nebenknopf">Jetzt aktualisieren</button>
-    <div id="body-inhalt"></div>
+    <div class="lade-huelle"><div id="body-inhalt"></div></div>
   </section>
 
   <!-- Untere Leiste zum Umschalten. data-bereich sagt, welche section der Knopf zeigt. -->
@@ -272,14 +273,18 @@
 
     <!-- App-Version und Knopf zum Aktualisieren (löscht nur die Programm-Kopie, nie deine Einträge) -->
     <h3>App</h3>
-    <p id="app-version" class="hinweis"></p>
-    <button id="app-aktualisieren" class="nebenknopf">App aktualisieren</button>
+    <div class="lade-huelle"><p id="app-version" class="hinweis"></p></div>
+    <button id="app-aktualisieren" class="nebenknopf fortschritt-knopf">
+      <span class="fortschritt-fuellung" aria-hidden="true"></span>
+      <span class="knopf-text" aria-live="polite">App aktualisieren</span>
+    </button>
     <p id="app-aktualisieren-meldung" class="hinweis"></p>
   </section>
 
   <!-- Die Symbole sind kleine selbst gezeichnete SVG-Bilder (Linien statt Fotos),
        sie färben sich automatisch mit der Textfarbe (currentColor). -->
   <nav>
+    <span class="nav-pille" aria-hidden="true"></span>
     <button data-bereich="heute">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
       Heute
@@ -304,6 +309,7 @@
   </nav>
 
   <!-- Das JavaScript kommt ganz ans Ende, damit die Bereiche schon geladen sind -->
+  <script src="bewegung.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

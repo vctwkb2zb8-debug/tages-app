@@ -266,7 +266,7 @@ function zeigeHabits() {
     entfernenKnopf.append(symbol("kreuz"));
     entfernenKnopf.title = "Entfernen";
     entfernenKnopf.className = "bearbeiten";
-    entfernenKnopf.addEventListener("click", function () {
+    halteZumBestaetigen(entfernenKnopf, habit.name + " entfernen", function () {
       entferneHabit(habit.id);
     });
 
@@ -313,12 +313,9 @@ function benenneHabitUm(id) {
 
 function entferneHabit(id) {
   const habits = ladeHabits();
-  const habit = habits.find(function (h) { return h.id === id; });
-  if (confirm("„" + habit.name + "“ wirklich entfernen?")) {
-    const uebrig = habits.filter(function (h) { return h.id !== id; });
-    speichern("checkliste-punkte", uebrig);
-    zeigeHabits();
-  }
+  const uebrig = habits.filter(function (h) { return h.id !== id; });
+  speichern("checkliste-punkte", uebrig);
+  zeigeHabits();
 }
 
 // Knopf „Habits bearbeiten“: blendet ✏️/✕ und das Hinzufügen-Formular ein und aus
@@ -326,6 +323,7 @@ document.getElementById("habits-bearbeiten-knopf").addEventListener("click", fun
   const liste = document.getElementById("habit-liste");
   liste.classList.toggle("bearbeiten-modus");
   document.getElementById("habit-neu").classList.toggle("versteckt");
+  document.getElementById("habit-halten-hinweis").classList.toggle("versteckt");
   const offen = liste.classList.contains("bearbeiten-modus");
   this.textContent = offen ? "Fertig" : "Habits bearbeiten";
   this.classList.toggle("offen", offen);   // Aussehen im CSS: gefüllt, solange man bearbeitet
@@ -1089,6 +1087,7 @@ function gymHinweisArt(vorher) {
 // --- Anzeige: Training des gewählten Tages ---
 
 function zeigeGym() {
+  schliesseMenue();
   const plan = ladeGymPlan();
   const einheit = gymEinheit(gewaehlterTag);
   const tag = laden("gym", {})[gewaehlterTag] || { saetze: {} };
@@ -1425,7 +1424,10 @@ function zeigeGymBearbeiten(plan, einheit) {
     zeigeGym();
   });
   nameLabel.append(nameText, nameFeld);
-  liste.append(nameLabel);
+  const haltenHinweis = document.createElement("p");
+  haltenHinweis.className = "hinweis";
+  haltenHinweis.textContent = "Zum Entfernen das Kreuz 1,5 Sekunden gedrückt halten. Bisherige Einträge bleiben gespeichert.";
+  liste.append(nameLabel, haltenHinweis);
 
   uebungen.forEach(function (uebung, i) {
     if (gymEditId === uebung.id) {
@@ -1449,12 +1451,15 @@ function zeigeGymBearbeiten(plan, einheit) {
     name.className = "gym-edit-name";
     name.textContent = uebung.name;
 
+    const entfernen = knopf("kreuz", "Entfernen (gedrückt halten)", null);
+    halteZumBestaetigen(entfernen, uebung.name + " entfernen", function () { entferneGymUebung(einheit, uebung.id); });
+
     zeile.append(
       knopf("hoch", "Nach oben", function () { verschiebeGymUebung(einheit, uebung.id, -1); }, i === 0),
       knopf("runter", "Nach unten", function () { verschiebeGymUebung(einheit, uebung.id, 1); }, i === uebungen.length - 1),
       name,
       knopf("stift", "Ändern", function () { gymEditId = uebung.id; zeigeGym(); }),
-      knopf("kreuz", "Entfernen", function () { entferneGymUebung(einheit, uebung.id); })
+      entfernen
     );
     liste.append(zeile);
   });
@@ -1487,7 +1492,7 @@ function verschiebeGymUebung(einheit, id, richtung) {
 function entferneGymUebung(einheit, id) {
   const plan = ladeGymPlan();
   const uebung = plan[einheit].uebungen.find(function (u) { return u.id === id; });
-  if (!confirm("„" + uebung.name + "“ aus dem Plan entfernen? Bisherige Einträge bleiben gespeichert.")) return;
+  if (!uebung) return;
   plan[einheit].uebungen = plan[einheit].uebungen.filter(function (u) { return u.id !== id; });
   speichereGymPlan(plan);
   zeigeGym();
@@ -1514,24 +1519,13 @@ function gymEditForm(einheit, uebung) {
     feld.value = wert;
     return feld;
   };
-  const auswahl = function (optionen, gewaehlt) {
-    const feld = document.createElement("select");
-    for (const wert in optionen) {
-      const option = document.createElement("option");
-      option.value = wert;
-      option.textContent = optionen[wert];
-      feld.append(option);
-    }
-    feld.value = gewaehlt;
-    return feld;
-  };
   const arten = {};
   for (const art of GYM_KG_ARTEN) arten[art] = art;
 
   const nameFeld = eingabe(w.name, "Name der Übung");
   nameFeld.required = true;
   const startFeld = eingabe(w.start == null ? "" : deutscheZahl(w.start), "z. B. 40", "decimal");
-  const artFeld = auswahl(arten, w.einheit);
+  const artFeld = menueKnopf(arten, w.einheit); // Auswahlmenü (bewegung.js)
 
   const knoepfe = document.createElement("div");
   knoepfe.className = "gym-edit-knoepfe";
@@ -2037,6 +2031,7 @@ function wendeReiterAn() {
     const bereich = knopf.dataset.bereich;
     knopf.classList.toggle("versteckt", bereich !== "heute" && !reiterAn(bereich));
   }
+  bewegePille(false); // die Knöpfe sind gerückt
 }
 
 // Baut eine Zeile mit Text und Schalter (Checkbox)
@@ -3157,6 +3152,7 @@ document.getElementById("body-aktualisieren").addEventListener("click", async fu
     speichern("auto-fehler", fehler.message);
   }
   zeigeBody();
+  beendeKoerperLaden();
   const fehler = laden("auto-fehler", "");
   if (fehler) stand.textContent = fehler;
 });
@@ -3220,6 +3216,10 @@ async function holeAutoDaten(vonHand) {
   const zuletzt = laden("auto-geholt-um", 0);
   if (!vonHand && Date.now() - zuletzt < AUTO_PAUSE_MINUTEN * 60 * 1000) return false;
 
+  // Platzhalter im Reiter „Body“, solange wir warten. Beim stillen Laden im Hintergrund nur,
+  // wenn noch nichts da ist – sonst würden die schon sichtbaren Werte kurz verschwinden.
+  if (vonHand || !laden("mail-daten", {}).auto) zeigeKoerperLaden();
+
   // Alle drei gleichzeitig anfragen, dann der Reihe nach übernehmen
   const [app, morgen, abend] = await Promise.all(AUTO_DATEIEN.map(function (name) {
     return holeDatei(name, schluessel);
@@ -3233,6 +3233,17 @@ async function holeAutoDaten(vonHand) {
   return true;
 }
 
+// Graue Platzhalter in der Form des Body-Reiters (Karte, Zeitraum, vier Kacheln)
+function zeigeKoerperLaden() {
+  starteSkelett(document.getElementById("body-inhalt"),
+    ["sk-karte", "sk-leiste", "sk-kachel", "sk-kachel", "sk-kachel", "sk-kachel"]);
+}
+
+// Laden fertig: Platzhalter abräumen und den Inhalt aufdecken
+function beendeKoerperLaden() {
+  deckeAuf(document.getElementById("body-inhalt"));
+}
+
 // Beim Öffnen der App: still im Hintergrund laden, Fehler nur in den Einstellungen zeigen
 function ladeAutomatisch() {
   holeAutoDaten(false)
@@ -3244,8 +3255,10 @@ function ladeAutomatisch() {
         zeigeBody();
       }
       zeigeMailKnopf();
+      beendeKoerperLaden();
     })
     .catch(function (fehler) {
+      beendeKoerperLaden();
       speichern("auto-fehler", fehler.message);
       zeigeMailKnopf(); // bei Problemen wieder von Hand einfügen können
     });
@@ -3303,10 +3316,12 @@ document.getElementById("auto-speichern").addEventListener("click", async functi
   } catch (fehler) {
     speichern("auto-fehler", fehler.message);
   }
+  zeigeBody();
+  beendeKoerperLaden();
   zeigeAutoStatus();
 });
 
-document.getElementById("auto-entfernen").addEventListener("click", function () {
+halteZumBestaetigen(document.getElementById("auto-entfernen"), "Schlüssel entfernen", function () {
   localStorage.removeItem("github-schluessel");
   localStorage.removeItem("auto-fehler");
   zeigeAutoStatus();
@@ -3585,12 +3600,14 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v19";
+const APP_VERSION = "v20";
 
-// Zeigt die laufende Version und – wenn du online bist – die neueste im Netz
+// Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
+// Während der Abfrage steht ein Platzhalter da (bewegung.js).
 function zeigeAppVersion() {
   const anzeige = document.getElementById("app-version");
   anzeige.textContent = "Installiert: " + APP_VERSION;
+  starteSkelett(anzeige, ["sk-zeile"]);
   fetch("service-worker.js", { cache: "no-store" })
     .then(function (antwort) { return antwort.text(); })
     .then(function (text) {
@@ -3600,41 +3617,66 @@ function zeigeAppVersion() {
           (treffer[1] === APP_VERSION ? " (aktuell)" : " (Update verfügbar)");
       }
     })
-    .catch(function () { /* offline: nur die installierte Version zeigen */ });
+    .catch(function () { /* offline: nur die installierte Version zeigen */ })
+    .then(function () { deckeAuf(anzeige); });
 }
 
 // „App aktualisieren“: holt alle Programm-Dateien frisch aus dem Netz, räumt die alte Kopie
 // (Service Worker und Lager) weg und lädt neu. Deine Einträge liegen im localStorage und
-// werden dabei NICHT angefasst.
+// werden dabei NICHT angefasst. Der Knopf wird dabei zum Fortschrittsbalken: gezählt werden
+// die wirklich fertig geladenen Dateien und Schritte.
+const aktualisierenBalken = fortschrittsKnopf(document.getElementById("app-aktualisieren"));
+
 document.getElementById("app-aktualisieren").addEventListener("click", function () {
+  if (aktualisierenBalken.laeuft) return; // Doppelklicks gesperrt
   const meldung = document.getElementById("app-aktualisieren-meldung");
-  const dateien = ["index.html", "style.css", "app.js", "service-worker.js", "manifest.json"];
-  meldung.textContent = "Hole die neueste Version …";
+  const dateien = ["index.html", "style.css", "bewegung.js", "app.js", "service-worker.js", "manifest.json"];
+  const schritte = dateien.length + 2; // + Service Worker abmelden + Lager leeren
+  let erledigt = 0;
+  let abgebrochen = false; // Nachzügler eines gescheiterten Versuchs dürfen nichts mehr anzeigen
+  const einSchritt = function () {
+    if (abgebrochen) return;
+    erledigt++;
+    aktualisierenBalken.setze(erledigt / schritte, "Aktualisiere … " + erledigt + " von " + schritte);
+  };
+  meldung.textContent = "";
+  aktualisierenBalken.start("Verbinde …");
 
   // Erst prüfen, dass alles aus dem Netz kommt – sonst bliebe die App ohne Kopie zurück
   Promise.all(dateien.map(function (datei) {
     return fetch(datei, { cache: "reload" }).then(function (antwort) {
       if (!antwort.ok) throw new Error(datei);
-    });
+      return antwort.blob(); // erst wenn der Inhalt ganz da ist, zählt der Schritt
+    }).then(einSchritt);
   })).then(function () {
-    const aufraeumen = [];
-    if ("serviceWorker" in navigator) {
-      aufraeumen.push(navigator.serviceWorker.getRegistrations().then(function (liste) {
-        return Promise.all(liste.map(function (eintrag) { return eintrag.unregister(); }));
-      }));
-    }
-    if (window.caches) {
-      aufraeumen.push(caches.keys().then(function (namen) {
-        return Promise.all(namen
-          .filter(function (name) { return name.startsWith("tages-app-"); })
-          .map(function (name) { return caches.delete(name); }));
-      }));
-    }
-    return Promise.all(aufraeumen);
+    const abmelden = "serviceWorker" in navigator
+      ? navigator.serviceWorker.getRegistrations().then(function (liste) {
+          return Promise.all(liste.map(function (eintrag) { return eintrag.unregister(); }));
+        })
+      : Promise.resolve();
+    return abmelden.then(einSchritt);
   }).then(function () {
-    meldung.textContent = "Fertig – lade neu …";
-    location.href = location.pathname + "?neu=" + Date.now();
+    const leeren = window.caches
+      ? caches.keys().then(function (namen) {
+          return Promise.all(namen
+            .filter(function (name) { return name.startsWith("tages-app-"); })
+            .map(function (name) { return caches.delete(name); }));
+        })
+      : Promise.resolve();
+    return leeren.then(einSchritt);
+  }).then(function () {
+    aktualisierenBalken.ende(true, "Fertig ✓");
+    // kurz den Erfolg zeigen, dann neu laden – aber nicht mitten ins Tippen hinein
+    setTimeout(function () {
+      const sofort = wennNichtGetippt(function () {
+        merkeEntwurf();
+        location.href = location.pathname + "?neu=" + Date.now();
+      });
+      if (!sofort) meldung.textContent = "Lädt neu, sobald du fertig getippt hast.";
+    }, 900);
   }).catch(function () {
+    abgebrochen = true;
+    aktualisierenBalken.ende(false, "Fehlgeschlagen");
     meldung.textContent = "Das ging nicht – bist du online? Es wurde nichts verändert.";
   });
 });
@@ -3658,6 +3700,8 @@ function zeigeBereich(name) {
   for (const knopf of document.querySelectorAll("nav button")) {
     knopf.classList.toggle("aktiv", knopf.dataset.bereich === name);
   }
+  bewegePille(true); // Markierung zum aktiven Reiter gleiten lassen (bewegung.js)
+  schliesseMenue();
 
   // 4. Die Startseite jedes Mal neu berechnen – in den anderen Bereichen kann sich ja was geändert haben
   if (name === "heute") {
@@ -3700,7 +3744,7 @@ for (const knopf of knoepfe) {
 // und die Tagesansicht zeigen
 wendeReiterAn();
 waehleTag(heute());
-zeigeBereich("heute");
+zeigeBereich(holeEntwurfZurueck() || "heute"); // nach „App aktualisieren“ dort weitermachen
 
 
 // ===== Offline =====
