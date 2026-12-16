@@ -1996,7 +1996,11 @@ function ladeEinstellungen() {
     gymProWoche: e.gymProWoche || 3,
     gymSplit: [1, 2, 3].includes(e.gymSplit) ? e.gymSplit : 2,  // 1 = Ganzkörper, 2 = A/B, 3 = A/B/C
     gymSaetze: e.gymSaetze || 2,
-    gymPause: typeof e.gymPause === "number" ? e.gymPause : 90   // Sekunden, 0 = aus
+    gymPause: typeof e.gymPause === "number" ? e.gymPause : 90,  // Sekunden, 0 = aus
+    // Sportziele pro Woche (Kraft ist oben gymProWoche), 0 = Ziel ausgeblendet
+    sportziele: Object.assign({ laufen: 2, dehnen: 2 }, e.sportziele),
+    // ids der Habits, die den Habits-Kasten erledigt machen
+    mindest: Array.isArray(e.mindest) ? e.mindest : MINDEST_STANDARD.slice()
   };
 }
 
@@ -2087,6 +2091,23 @@ function zeigeEinstellungen() {
     }));
   }
 
+  document.getElementById("einstellungen-wecker").value = laden("wecker", "08:00");
+  document.getElementById("einstellungen-sport-laufen").value = e.sportziele.laufen;
+  document.getElementById("einstellungen-sport-kraft").value = e.gymProWoche;
+  document.getElementById("einstellungen-sport-dehnen").value = e.sportziele.dehnen;
+
+  // Mindest-Habits: ein Schalter je Habit
+  const mindestListe = document.getElementById("einstellungen-mindest");
+  mindestListe.innerHTML = "";
+  for (const habit of ladeHabits()) {
+    mindestListe.append(schalterZeile(habit.name, e.mindest.includes(habit.id), false, function (an) {
+      const einst = ladeEinstellungen();
+      einst.mindest = einst.mindest.filter(function (id) { return id !== habit.id; });
+      if (an) einst.mindest.push(habit.id);
+      speichern("einstellungen", einst);
+    }));
+  }
+
   document.getElementById("einstellungen-gym-ziel").value = e.gymProWoche;
   document.getElementById("einstellungen-gym-saetze").value = e.gymSaetze;
   document.getElementById("einstellungen-gym-pause").value = e.gymPause;
@@ -2124,8 +2145,34 @@ document.getElementById("einstellungen-gym-ziel").addEventListener("change", fun
   const e = ladeEinstellungen();
   e.gymProWoche = ziel;
   speichern("einstellungen", e);
+  document.getElementById("einstellungen-sport-kraft").value = ziel; // dieselbe Zahl unter „Startseite“
   zeigeGymFortschritt();
   zeigeHeute();
+});
+
+document.getElementById("einstellungen-wecker").addEventListener("change", function () {
+  if (!this.value) return;
+  speichern("wecker", this.value);
+  zeigeHeute();
+});
+
+for (const sport of ["laufen", "dehnen"]) {
+  document.getElementById("einstellungen-sport-" + sport).addEventListener("change", function () {
+    const zahl = Math.min(7, Math.max(0, Math.round(Number(this.value) || 0)));
+    this.value = zahl;
+    const e = ladeEinstellungen();
+    e.sportziele[sport] = zahl;
+    speichern("einstellungen", e);
+    zeigeHeute();
+  });
+}
+
+// Kraft = Gym-Ziel: einfach an das Gym-Feld weiterreichen, das speichert dann
+document.getElementById("einstellungen-sport-kraft").addEventListener("change", function () {
+  const gymFeld = document.getElementById("einstellungen-gym-ziel");
+  gymFeld.value = this.value;
+  gymFeld.dispatchEvent(new Event("change"));
+  this.value = gymFeld.value;
 });
 
 document.getElementById("einstellungen-gym-saetze").addEventListener("change", function () {
@@ -2146,6 +2193,27 @@ document.getElementById("einstellungen-gym-pause").addEventListener("change", fu
   e.gymPause = pause;
   speichern("einstellungen", e);
 });
+
+// --- Unterseiten der Einstellungen ---
+// Es ist immer genau eine Seite „aktiv“; das Hereinfahren macht style.css.
+function zeigeEinstSeite(name) {
+  for (const seite of document.querySelectorAll(".einst-seite")) {
+    const an = seite.dataset.seite === name;
+    if (an && name !== "haupt") seite.scrollTop = 0; // Unterseiten beginnen oben
+    seite.classList.toggle("aktiv", an);
+  }
+}
+
+// Menüzeilen und Zurück-Knöpfe: Piktogramm einsetzen und antippbar machen
+for (const eintrag of document.querySelectorAll(".einst-eintrag")) {
+  eintrag.prepend(symbol(eintrag.dataset.bild));
+  eintrag.append(symbol("weiter"));
+  eintrag.addEventListener("click", function () { zeigeEinstSeite(eintrag.dataset.ziel); });
+}
+for (const knopf of document.querySelectorAll(".einst-zurueck")) {
+  knopf.append(symbol(knopf.dataset.bild));
+  knopf.addEventListener("click", function () { zeigeEinstSeite("haupt"); });
+}
 
 // Ein Knopf, zwei Aufgaben: Zahnrad öffnet, Haken schließt
 document.getElementById("einstellungen-knopf").addEventListener("click", function () {
@@ -2176,8 +2244,10 @@ function rolleEinstellungen(offen) {
   blatt.style.pointerEvents = offen ? "" : "none"; // beim Einrollen trifft Tippen schon „Heute“
   if (offen) {
     rollenStart = knopf.getBoundingClientRect();
+    // Immer mit der ersten Ebene anfangen (solange versteckt, ohne sichtbares Fahren)
+    zeigeEinstSeite("haupt");
     blatt.classList.remove("versteckt");
-    blatt.scrollTop = 0;
+    document.querySelector('.einst-seite[data-seite="haupt"]').scrollTop = 0;
     zeichneRollen();
   }
   if (rollenBild === null) {
@@ -2333,15 +2403,19 @@ function morgenroutineKasten(tagHabits) {
 
 // --- Wochenziele Sport ---
 // Mobility = Habit „Dehnen/Haltung“. Gezählt werden nur volle Häkchen (✓), nicht ½.
-const SPORTZIELE = [
-  { id: "laufen", name: "Laufen", soll: 2 },
-  { id: "krafttraining", name: "Kraft", soll: 1 },
-  { id: "dehnen", name: "Mobility", soll: 2 }
-];
+// Wie oft pro Woche, steht in den Einstellungen. Kraft ist dieselbe Zahl wie das Gym-Ziel.
+function sportZiele() {
+  const e = ladeEinstellungen();
+  return [
+    { id: "laufen", name: "Laufen", soll: e.sportziele.laufen },
+    { id: "krafttraining", name: "Kraft", soll: e.gymProWoche },
+    { id: "dehnen", name: "Mobility", soll: e.sportziele.dehnen }
+  ].filter(function (ziel) { return ziel.soll > 0; });
+}
 
 // Stand der Sportziele in einer Woche bis zu einem Tag, z. B. [{ name, soll, ist }]
 function sportStand(montag, bis) {
-  return SPORTZIELE.map(function (ziel) {
+  return sportZiele().map(function (ziel) {
     return { name: ziel.name, soll: ziel.soll, ist: zaehleHabit(ziel.id, montag, bis) };
   });
 }
@@ -2962,7 +3036,7 @@ document.getElementById("mailcode-uebernehmen").addEventListener("click", functi
 // --- Startseite zusammenbauen ---
 
 // Mindestanforderungen am Tag: Ist all das abgehakt, wird der Habits-Kasten grün.
-const MINDEST_HABITS = ["fruehstueck", "mittagessen", "abendessen", "reflektieren", "medikamente", "affirmationen"];
+const MINDEST_STANDARD = ["fruehstueck", "mittagessen", "abendessen", "reflektieren", "medikamente", "affirmationen"];
 
 function zeigeHeute() {
   document.getElementById("heute-datum").textContent = langesDatum(heute());
@@ -2996,18 +3070,20 @@ function zeigeHeute() {
   // 2. Habits: grün, sobald die Mindestanforderungen erfüllt sind. Alle anderen Habits
   //    sind eher eine Wochenübersicht und zählen hier nur in der Gesamtzahl mit.
   const habits = ladeHabits();
-  const mindest = habits.filter(function (h) { return MINDEST_HABITS.includes(h.id); });
+  const mindestIds = ladeEinstellungen().mindest;
+  const mindest = habits.filter(function (h) { return mindestIds.includes(h.id); });
   const mindestOffen = mindest.filter(function (h) { return tagHabits[h.id] !== "x"; });
   const gesamtErledigt = habits.filter(function (h) { return tagHabits[h.id] === "x"; }).length;
   const happy = laden("happy", {})[heute()];
   if (kastenAn("habits")) kaesten.append(heuteKasten(
     "Habits",
-    "Mindestens " + (mindest.length - mindestOffen.length) + " von " + mindest.length +
-      " · gesamt " + gesamtErledigt + " von " + habits.length +
+    (mindest.length ? "Mindestens " + (mindest.length - mindestOffen.length) + " von " + mindest.length + " · " : "") +
+      "gesamt " + gesamtErledigt + " von " + habits.length +
       (happy === undefined ? "" : " · Happy: " + deutscheZahl(happy)),
     mindestOffen.map(function (h) { return tagHabits[h.id] === "/" ? h.name + " (½)" : h.name; }),
     "habits",
-    mindestOffen.length === 0,
+    // ohne Mindest-Habits zählt erst alles
+    mindest.length ? mindestOffen.length === 0 : gesamtErledigt === habits.length,
     "habits"
   ));
 
@@ -3184,7 +3260,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v32";
+const APP_VERSION = "v33";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

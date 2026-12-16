@@ -466,7 +466,7 @@ function zeigeBody() {
   if (!k && verlauf.length === 0) {
     const leer = document.createElement("p");
     leer.className = "hinweis";
-    leer.textContent = "Noch keine Körperdaten. Sie kommen automatisch, sobald unter Einstellungen → „Automatisch laden“ dein Schlüssel gespeichert ist.";
+    leer.textContent = "Noch keine Körperdaten. Sie kommen automatisch, sobald unter Einstellungen → „Daten“ dein Schlüssel gespeichert ist.";
     inhalt.append(leer);
     return;
   }

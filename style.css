@@ -453,12 +453,86 @@ section > h2,
   position: fixed;
   inset: 0;
   z-index: 4;
+  overflow: hidden;              /* gescrollt wird in der jeweiligen Seite */
+  background: var(--hintergrund);
+}
+
+/* Jede Ebene ist eine eigene Seite. Unterseiten warten rechts außerhalb des Bildschirms. */
+.einst-seite {
+  position: absolute;
+  inset: 0;
   overflow-y: auto;
   overscroll-behavior: contain;  /* dahinter scrollt nichts mit */
   box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 20px) max(20px, calc((100% - 560px) / 2))
     calc(env(safe-area-inset-bottom) + 100px);
-  background: var(--hintergrund);
+  background: inherit;           /* deckt die Seite darunter ab */
+  transform: translateX(100%);
+  visibility: hidden;            /* erst nach dem Wegfahren unsichtbar */
+  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.42s, visibility 0s 0.42s;
+}
+
+/* die erste Ebene weicht nur ein Stück nach links und verblasst – zurück geht es denselben Weg */
+.einst-seite[data-seite="haupt"] {
+  transform: translateX(-28%);
+  opacity: 0;
+}
+
+.einst-seite.aktiv,
+.einst-seite[data-seite="haupt"].aktiv {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.42s, visibility 0s;
+}
+
+/* Zurück-Pfeil links neben der Überschrift */
+.kopfzeile .einst-zurueck {
+  right: auto;
+  left: 0;
+  margin: 0 0 0 -8px;
+}
+
+/* Menü der ersten Ebene: eine Karte mit Zeilen */
+.einst-menue {
+  margin-top: 20px;
+  border: 1px solid var(--rand);
+  border-radius: 18px;
+  background: var(--flaeche);
+  overflow: hidden;
+}
+
+.einst-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 17px;
+  text-align: left;
+}
+
+.einst-eintrag + .einst-eintrag {
+  border-top: 1px solid var(--rand);
+}
+
+.einst-eintrag span {
+  flex: 1;
+}
+
+.einst-eintrag .symbol {
+  width: 20px;
+  height: 20px;
+  color: var(--text-leise);
+}
+
+.einst-eintrag:active {
+  transform: none;               /* die Zeile färbt sich, statt zu schrumpfen */
+  background: var(--flaeche-hell);
 }
 
 /* die Überschrift ist so hoch wie die von „Heute“, der Knopf passt daneben */
@@ -1496,24 +1570,6 @@ section > h2,
 }
 
 
-/* ===== Einstellungen: Untermenü „Gym“ ===== */
-#einstellungen-gym-menue {
-  margin-top: 20px;
-  border-top: 1px solid var(--rand);
-  padding-top: 14px;
-}
-
-#einstellungen-gym-menue > summary {
-  font-size: 17px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-#einstellungen-gym-menue h3 {
-  margin-top: 18px;
-}
-
-
 /* ===== Dinge, die nur die Tages-App hat ===== */
 /* Fehlermeldung beim App-Code */
 .hinweis.fehler {
@@ -1635,7 +1691,7 @@ section > h2,
 
 /* Symbol für „App aktualisieren“: Pfeil im Kreis */
 #app-aktualisieren {
-  --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'/%3E%3C/svg%3E");
+  --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.55 8.41A8 8 0 1 1 12 5h1.2M10.2 2l3 3-3 3'/%3E%3C/svg%3E");
 }
 
 

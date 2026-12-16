@@ -37,7 +37,13 @@ const SYMBOLE = {
   kreuz: "M6 6l12 12M18 6L6 18",
   stift: "M4 20h4L19 9l-4-4L4 16z",
   hoch: "M6 15l6-6 6 6",
-  runter: "M6 9l6 6 6-6"
+  runter: "M6 9l6 6 6-6",
+
+  // Menü der Einstellungen
+  reiter: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 15h18M9 15v5M15 15v5",
+  daten: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  zurueck: "M15 5l-7 7 7 7",
+  weiter: "M9 5l7 7-7 7"
 };
 
 // Baut das fertige kleine SVG-Bild zu einem Namen (Aussehen: Klasse „symbol“ in style.css)

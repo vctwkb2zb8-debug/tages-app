@@ -255,22 +255,80 @@
   </div>
 
   <!-- Einstellungen: erreichbar über das Zahnrad. Alles wird nur auf diesem Gerät gespeichert. -->
+  <!-- Erste Ebene: nur das Menü und die App. Alles andere liegt auf Unterseiten,
+       die von rechts hereinfahren. Die Piktogramme setzt app.js ein (data-bild). -->
   <section id="einstellungen" class="versteckt">
-    <div class="kopfzeile">
-      <h2>Einstellungen</h2>
+    <div class="einst-seite aktiv" data-seite="haupt">
+      <div class="kopfzeile">
+        <h2>Einstellungen</h2>
+      </div>
+
+      <div class="einst-menue">
+        <button class="einst-eintrag" data-ziel="reiter" data-bild="reiter"><span>Reiter</span></button>
+        <button class="einst-eintrag" data-ziel="startseite" data-bild="sonne"><span>Startseite</span></button>
+        <button class="einst-eintrag" data-ziel="gym" data-bild="hantel"><span>Gym</span></button>
+        <button class="einst-eintrag" data-ziel="daten" data-bild="daten"><span>Daten</span></button>
+      </div>
+
+      <!-- App-Version und Knopf zum Aktualisieren (löscht nur die Programm-Kopie, nie deine Einträge) -->
+      <h3>App</h3>
+      <div class="lade-huelle"><p id="app-version" class="hinweis"></p></div>
+      <button id="app-aktualisieren" class="nebenknopf fortschritt-knopf">
+        <span class="fortschritt-fuellung" aria-hidden="true"></span>
+        <span class="knopf-text" aria-live="polite">App aktualisieren</span>
+      </button>
+      <p id="app-aktualisieren-meldung" class="hinweis"></p>
     </div>
 
-    <h3>Bereiche</h3>
-    <p class="hinweis">Welche Bereiche unten in der Leiste erscheinen.</p>
-    <div id="einstellungen-reiter" class="schalter-liste"></div>
+    <div class="einst-seite" data-seite="reiter">
+      <div class="kopfzeile">
+        <button class="einst-zurueck symbolknopf" title="Zurück" aria-label="Zurück zu den Einstellungen" data-bild="zurueck"></button>
+        <h2>Reiter</h2>
+      </div>
+      <p class="hinweis">Welche Bereiche unten in der Leiste erscheinen.</p>
+      <div id="einstellungen-reiter" class="schalter-liste"></div>
+    </div>
 
-    <h3>Startseite</h3>
-    <p class="hinweis">Was „Heute“ anzeigt.</p>
-    <div id="einstellungen-kaesten" class="schalter-liste"></div>
+    <div class="einst-seite" data-seite="startseite">
+      <div class="kopfzeile">
+        <button class="einst-zurueck symbolknopf" title="Zurück" aria-label="Zurück zu den Einstellungen" data-bild="zurueck"></button>
+        <h2>Startseite</h2>
+      </div>
+      <p class="hinweis">Was „Heute“ anzeigt.</p>
+      <div id="einstellungen-kaesten" class="schalter-liste"></div>
 
-    <!-- Untermenü: Gym-Einstellungen bleiben beisammen und klappen auf -->
-    <details id="einstellungen-gym-menue">
-      <summary>Gym</summary>
+      <h3>Weckzeit</h3>
+      <label class="einstellung-zeile">
+        <span>Wecker</span>
+        <input id="einstellungen-wecker" type="time">
+      </label>
+      <p class="hinweis">Daraus kommt die Licht-aus-Zeit. Die Abend-Mail kann sie für morgen überschreiben.</p>
+
+      <h3>Sportziele pro Woche</h3>
+      <label class="einstellung-zeile">
+        <span>Laufen</span>
+        <input id="einstellungen-sport-laufen" type="number" min="0" max="7" inputmode="numeric">
+      </label>
+      <label class="einstellung-zeile">
+        <span>Kraft</span>
+        <input id="einstellungen-sport-kraft" type="number" min="1" max="7" inputmode="numeric">
+      </label>
+      <label class="einstellung-zeile">
+        <span>Mobility</span>
+        <input id="einstellungen-sport-dehnen" type="number" min="0" max="7" inputmode="numeric">
+      </label>
+      <p class="hinweis">Kraft ist dieselbe Zahl wie „Trainings pro Woche“ unter Gym. 0 blendet ein Ziel aus.</p>
+
+      <h3>Mindest-Habits</h3>
+      <p class="hinweis">Sind diese abgehakt, ist der Habits-Kasten erledigt. Wählst du keinen, zählen alle.</p>
+      <div id="einstellungen-mindest" class="schalter-liste"></div>
+    </div>
+
+    <div class="einst-seite" data-seite="gym">
+      <div class="kopfzeile">
+        <button class="einst-zurueck symbolknopf" title="Zurück" aria-label="Zurück zu den Einstellungen" data-bild="zurueck"></button>
+        <h2>Gym</h2>
+      </div>
       <h3>Split</h3>
       <div id="einstellungen-gym-split" class="segment"></div>
       <p id="einstellungen-gym-split-hinweis" class="hinweis"></p>
@@ -289,33 +347,30 @@
         <input id="einstellungen-gym-pause" type="number" min="0" max="600" step="15" inputmode="numeric">
       </label>
       <p class="hinweis">0 = kein Pausen-Timer.</p>
-    </details>
+    </div>
 
-    <!-- Backup: alle Einträge als Datei sichern und wieder einspielen (alles bleibt auf dem Gerät) -->
-    <h3>Daten sichern</h3>
-    <p class="hinweis">Speichert alle Einträge als Datei auf deinem Handy, z. B. in „Dateien“. Die Datei enthält dein Tagebuch, also nur privat aufbewahren.</p>
-    <button id="backup-speichern" class="nebenknopf sichern-knopf">Backup speichern</button>
-    <button id="backup-einspielen" class="nebenknopf einspielen-knopf">Backup einspielen</button>
-    <!-- Unsichtbares Dateifeld: öffnet die Dateiauswahl, wenn man auf „Backup einspielen“ tippt -->
-    <input id="backup-datei" type="file" accept=".json,application/json" hidden>
-    <p id="backup-meldung" class="hinweis"></p>
+    <div class="einst-seite" data-seite="daten">
+      <div class="kopfzeile">
+        <button class="einst-zurueck symbolknopf" title="Zurück" aria-label="Zurück zu den Einstellungen" data-bild="zurueck"></button>
+        <h2>Daten</h2>
+      </div>
+      <!-- Backup: alle Einträge als Datei sichern und wieder einspielen (alles bleibt auf dem Gerät) -->
+      <h3>Daten sichern</h3>
+      <p class="hinweis">Speichert alle Einträge als Datei auf deinem Handy, z. B. in „Dateien“. Die Datei enthält dein Tagebuch, also nur privat aufbewahren.</p>
+      <button id="backup-speichern" class="nebenknopf sichern-knopf">Backup speichern</button>
+      <button id="backup-einspielen" class="nebenknopf einspielen-knopf">Backup einspielen</button>
+      <!-- Unsichtbares Dateifeld: öffnet die Dateiauswahl, wenn man auf „Backup einspielen“ tippt -->
+      <input id="backup-datei" type="file" accept=".json,application/json" hidden>
+      <p id="backup-meldung" class="hinweis"></p>
 
-    <!-- Automatisch laden: holt Körperdaten aus dem privaten Repo garmin-sync (Schlüssel bleibt auf dem Handy) -->
-    <h3>Automatisch laden</h3>
-    <p class="hinweis">Holt Körperdaten, Sport, Termine, Wetter und Weckzeit beim Öffnen selbst aus deinem privaten Repo garmin-sync. Der Knopf „Aus Mail einfügen“ ist dann nicht mehr nötig und verschwindet. Dafür einen GitHub-Schlüssel einfügen, der nur dieses Repo lesen darf. Er bleibt auf dem Handy und kommt nicht ins Backup.</p>
-    <input id="auto-schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
-    <button id="auto-speichern" class="nebenknopf">Speichern und jetzt laden</button>
-    <button id="auto-entfernen" class="nebenknopf versteckt">Schlüssel entfernen</button>
-    <p id="auto-meldung" class="hinweis"></p>
-
-    <!-- App-Version und Knopf zum Aktualisieren (löscht nur die Programm-Kopie, nie deine Einträge) -->
-    <h3>App</h3>
-    <div class="lade-huelle"><p id="app-version" class="hinweis"></p></div>
-    <button id="app-aktualisieren" class="nebenknopf fortschritt-knopf">
-      <span class="fortschritt-fuellung" aria-hidden="true"></span>
-      <span class="knopf-text" aria-live="polite">App aktualisieren</span>
-    </button>
-    <p id="app-aktualisieren-meldung" class="hinweis"></p>
+      <!-- Automatisch laden: holt Körperdaten aus dem privaten Repo garmin-sync (Schlüssel bleibt auf dem Handy) -->
+      <h3>Automatisch laden</h3>
+      <p class="hinweis">Holt Körperdaten, Sport, Termine, Wetter und Weckzeit beim Öffnen selbst aus deinem privaten Repo garmin-sync. Der Knopf „Aus Mail einfügen“ ist dann nicht mehr nötig und verschwindet. Dafür einen GitHub-Schlüssel einfügen, der nur dieses Repo lesen darf. Er bleibt auf dem Handy und kommt nicht ins Backup.</p>
+      <input id="auto-schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+      <button id="auto-speichern" class="nebenknopf">Speichern und jetzt laden</button>
+      <button id="auto-entfernen" class="nebenknopf versteckt">Schlüssel entfernen</button>
+      <p id="auto-meldung" class="hinweis"></p>
+    </div>
   </section>
 
   <!-- Die Symbole sind kleine selbst gezeichnete SVG-Bilder (Linien statt Fotos),
