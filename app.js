@@ -1978,7 +1978,6 @@ const REITER = [
 const KAESTEN = [
   { id: "mail", name: "Termine, Mail und Wetter", reiter: null },
   { id: "koerper", name: "Body (Garmin)", reiter: "body" },
-  { id: "routine", name: "Morgenroutine-Challenge", reiter: "habits" },
   { id: "affirmationen", name: "Affirmationen", reiter: "tagebuch" },
   { id: "habits", name: "Habits", reiter: "habits" },
   { id: "training", name: "Training", reiter: "gym" },
@@ -2068,6 +2067,7 @@ function zeigeEinstellungen() {
   const e = ladeEinstellungen();
   zeigeAppVersion();
   zeigeAutoStatus();
+  zeigeBackupStand();
 
   // Bereiche
   const reiterListe = document.getElementById("einstellungen-reiter");
@@ -2328,10 +2328,11 @@ function heuteKarte(zeilen) {
 // Angaben (außer bild und name darf alles fehlen):
 //   label = kleine Zeile darüber, unter = kleine Zeilen darunter, wert = Text rechts
 //   fertig = true (Haken) oder false (offener Ring)
-//   bereich = Tipp öffnet diesen Reiter, adresse = Tipp öffnet eine andere App
+//   bereich = Tipp öffnet diesen Reiter, adresse = Tipp öffnet eine andere App,
+//   antippen = Funktion, die beim Tipp läuft
 // Rechts: Ring = offen, Kreis mit Haken = erledigt.
 function heuteZeile(angaben) {
-  const zeile = document.createElement(angaben.adresse ? "a" : angaben.bereich ? "button" : "div");
+  const zeile = document.createElement(angaben.adresse ? "a" : angaben.bereich || angaben.antippen ? "button" : "div");
   zeile.className = "heute-zeile";
 
   const mitte = document.createElement("span");
@@ -2373,6 +2374,7 @@ function heuteZeile(angaben) {
       zeigeBereich(angaben.bereich);
     });
   }
+  if (angaben.antippen) zeile.addEventListener("click", angaben.antippen);
   return zeile;
 }
 
@@ -2405,28 +2407,6 @@ function zaehleHabit(id, von, bis) {
     if (alleTage[datum] && alleTage[datum][id] === "x") anzahl++;
   }
   return anzahl;
-}
-
-
-// --- Morgenroutine-Challenge ---
-const ROUTINE_START = "2026-10-16";
-const ROUTINE_TAGE = 14;
-const ROUTINE_HABITS = ["aufstehen", "affirmationen", "fruehstueck", "lernen"];
-
-function morgenroutineZeile(tagHabits) {
-  // Welcher Tag der Challenge ist heute? (1 bis 14, sonst keine Zeile)
-  const tagNr = Math.round((new Date(heute() + "T00:00") - new Date(ROUTINE_START + "T00:00")) / 86400000) + 1;
-  if (tagNr < 1 || tagNr > ROUTINE_TAGE) return null;
-
-  const erledigt = ROUTINE_HABITS.filter(function (id) { return tagHabits[id] === "x"; }).length;
-  return heuteZeile({
-    bild: "flagge",
-    name: "Morgenroutine " + tagNr + "/" + ROUTINE_TAGE,
-    unter: tagNr === ROUTINE_TAGE ? ["Letzter Tag – was behältst du bei?"] : [],
-    wert: erledigt + " von " + ROUTINE_HABITS.length,
-    fertig: erledigt === ROUTINE_HABITS.length,
-    bereich: "habits"
-  });
 }
 
 
@@ -3141,9 +3121,6 @@ function zeigeHeute() {
   // 1. Die Aufgaben von heute: eine Karte, eine Zeile je Sache
   const aufgaben = [];
 
-  const routine = morgenroutineZeile(tagHabits);
-  if (routine && kastenAn("routine")) aufgaben.push(routine);
-
   if (kastenAn("affirmationen")) aufgaben.push(heuteZeile({
     bild: "sonne", name: "Affirmationen",
     fertig: tagHabits["affirmationen"] === "x", bereich: "tagebuch"
@@ -3188,6 +3165,9 @@ function zeigeHeute() {
   }));
 
   if (aufgaben.length) kaesten.append(heuteKarte(aufgaben));
+
+  const backup = backupZeile();
+  if (backup) kaesten.append(heuteKarte([backup]));
 
   // 2. Nächster Termin und offene Mails
   if (kastenAn("mail")) kaesten.append(terminKarte(), mailKarte());
@@ -3236,6 +3216,61 @@ const BACKUP_SCHLUESSEL = [
   "habits-vorlage-eingerichtet", "habits-morgen-ergaenzt", "gym-dehnen-ergaenzt", "tagebuch-bereinigt"
 ];
 
+// Wann zuletzt gesichert wurde („backup-um“, Millisekunden). Steht absichtlich nicht im
+// Backup: Beim Einspielen wird das Datum der Datei eingetragen.
+function tageSeitBackup() {
+  const um = laden("backup-um", 0);
+  if (!um) return null;
+  const tag = datumAlsText(new Date(um));
+  return Math.round((new Date(heute() + "T00:00") - new Date(tag + "T00:00")) / 86400000);
+}
+
+function vorTagen(tage) {
+  return tage === 0 ? "heute" : tage === 1 ? "gestern" : "vor " + tage + " Tagen";
+}
+
+function merkeBackup(zeit) {
+  speichern("backup-um", zeit);
+  zeigeBackupStand();
+  zeigeHeute();
+}
+
+// Das iPhone bitten, die Einträge nicht von selbst zu löschen (eine Zusage ist nicht sicher)
+let speicherZusage = null;
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().then(function (ja) {
+    speicherZusage = ja;
+    zeigeBackupStand();
+  }).catch(function () {});
+}
+
+// Text unter Einstellungen → Daten
+function zeigeBackupStand() {
+  const tage = tageSeitBackup();
+  let text = tage === null ? "Noch kein Backup vermerkt." : "Letztes Backup: " + vorTagen(tage) + ".";
+  if (speicherZusage === true) text += " Das Handy hat zugesagt, die Einträge nicht selbst zu löschen.";
+  if (speicherZusage === false) text += " Das Handy gibt keine Zusage, die Einträge zu behalten.";
+  document.getElementById("backup-stand").textContent = text;
+}
+
+// Zeile auf „Heute“: nach 14 Tagen ohne Backup (oder wenn es noch nie eines gab,
+// obwohl schon eine Woche Einträge da ist). Ein Tipp speichert gleich.
+function backupZeile() {
+  const tage = tageSeitBackup();
+  const eintraege = Math.max(Object.keys(laden("habits-tage", {})).length,
+    Object.keys(laden("tagebuch", {})).length);
+  if (tage === null ? eintraege < 7 : tage < 14) return null;
+  return heuteZeile({
+    bild: "daten",
+    label: "Daten sichern",
+    name: tage === null ? "Noch kein Backup vermerkt" : "Letztes Backup " + vorTagen(tage),
+    unter: ["Tippen und in „Dateien“ speichern"],
+    antippen: function () {
+      document.getElementById("backup-speichern").click();
+    }
+  });
+}
+
 // Packt alle Einträge in ein Objekt: { app, format, erstellt, daten: { schluessel: wert } }
 function erstelleBackup() {
   const daten = {};
@@ -3268,7 +3303,10 @@ document.getElementById("backup-speichern").addEventListener("click", function (
   const datei = new File([blob], dateiname, { type: "application/json" });
   if (navigator.canShare && navigator.canShare({ files: [datei] })) {
     navigator.share({ files: [datei], title: dateiname })
-      .then(function () { meldung.textContent = "Backup erstellt (" + anzahl + " Bereiche)."; })
+      .then(function () {
+        meldung.textContent = "Backup erstellt (" + anzahl + " Bereiche).";
+        merkeBackup(Date.now());
+      })
       .catch(function () { meldung.textContent = "Abgebrochen, es wurde nichts gespeichert."; });
     return;
   }
@@ -3280,6 +3318,7 @@ document.getElementById("backup-speichern").addEventListener("click", function (
   link.click();
   URL.revokeObjectURL(link.href);
   meldung.textContent = "Backup heruntergeladen: " + dateiname + " (" + anzahl + " Bereiche).";
+  merkeBackup(Date.now());
 });
 
 // „Backup einspielen“: öffnet die Dateiauswahl
@@ -3324,6 +3363,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
         localStorage.removeItem(schluessel);
       }
     }
+    speichern("backup-um", Date.parse(backup.erstellt) || Date.now()); // so alt wie die Datei
     meldung.textContent = "Backup eingespielt, lade neu …";
     location.reload();
   });
@@ -3332,7 +3372,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v35";
+const APP_VERSION = "v36";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
