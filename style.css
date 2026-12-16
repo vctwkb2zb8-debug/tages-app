@@ -618,56 +618,91 @@ section > h2,
   min-width: 0;
 }
 
-/* Die Kästen sind Zeilen mit feinen Linien dazwischen, keine bunten Karten */
-#heute-kaesten {
+/* Wenige Karten, darin eine Zeile pro Sache */
+.heute-karte {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 18px;
+  padding: 0 16px;
+  margin-bottom: 10px;
+}
+
+/* Die Zeile ist ein Knopf (Reiter), ein Link (andere App) oder nur Text */
+.heute-zeile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px 0;
+  background: none;
+  border-radius: 0;
+  text-align: left;
+  font-size: 16px;
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.heute-zeile + .heute-zeile {
   border-top: 1px solid var(--rand);
 }
 
-.heute-kasten {
-  display: grid;
-  grid-template-columns: 1fr auto; /* Text links, Status-Kreis rechts */
-  column-gap: 16px;
-  width: 100%;
-  box-sizing: border-box;
-  text-align: left;
-  background: none;
-  border-radius: 0;
-  border-bottom: 1px solid var(--rand);
-  padding: 18px 0;
+/* gibt schon beim Berühren nach */
+a.heute-zeile:active,
+button.heute-zeile:active {
+  transform: scale(0.98);
+  opacity: 0.7;
 }
 
-.heute-kasten strong {
-  grid-column: 1;
-  gap: 10px;
-  font-size: 17px;
-  font-weight: 500;
-}
-
-.heute-kasten > span:not(.status) {
-  grid-column: 1;
-  color: var(--text-leise);
-  font-size: 14px;
-  margin-top: 2px;
-}
-
-.heute-kasten ul {
-  grid-column: 1;
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-  font-size: 14px;
+.heute-zeile > .symbol {
+  flex: none;
   color: var(--text-leise);
 }
 
-.heute-kasten ul:empty {
-  display: none;
+.heute-zeile > .zeile-pfeil {
+  width: 16px;
+  height: 16px;
+}
+
+.zeile-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.zeile-klein {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-leise);
+}
+
+.zeile-wert {
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--text-leise);
+}
+
+.heute-zeile.fertig .zeile-name {
+  color: var(--text-leise);
+}
+
+/* Wecker-Feld bei der Schlafenszeit (unter 16 px zoomt das iPhone hinein) */
+.zeile-klein input {
+  padding: 2px 6px;
+  margin-left: 4px;
+  font-size: 16px;
+  border-radius: 6px;
 }
 
 /* Status rechts: leerer Ring = offen, gefüllter Kreis mit Haken = erledigt */
 .status {
-  grid-column: 2;
-  grid-row: 1;                 /* neben dem Titel */
-  align-self: center;
+  flex: none;
   width: 22px;
   height: 22px;
   box-sizing: border-box;
@@ -679,7 +714,7 @@ section > h2,
   color: var(--akzent-text);
 }
 
-.heute-kasten.fertig .status {
+.heute-zeile.fertig .status {
   background: var(--akzent);
   border-color: var(--akzent);
 }
@@ -688,18 +723,6 @@ section > h2,
   width: 13px;
   height: 13px;
   stroke-width: 2.4;
-}
-
-/* Neutrale Kästen (Schlafenszeit): ohne Status, mit Eingabefeld */
-.heute-kasten.neutral {
-  display: block;
-}
-
-.heute-kasten.neutral input {
-  padding: 2px 6px;
-  margin: 0 2px;
-  font-size: 14px;
-  border-radius: 6px;
 }
 
 /* Wochenrückblick */
@@ -1554,22 +1577,6 @@ section > h2,
 }
 
 
-/* ===== Startseite: Kästen als Karten ===== */
-.heute-kasten {
-  background: var(--flaeche);
-  border: 1px solid var(--rand);
-  border-radius: 18px;
-  padding: 14px 16px;
-  margin-bottom: 10px;
-}
-
-/* Erledigt: Rand und leichte Tönung im Akzent */
-.heute-kasten.fertig {
-  border-color: var(--akzent);
-  background: color-mix(in srgb, var(--akzent) 12%, var(--flaeche));
-}
-
-
 /* ===== Dinge, die nur die Tages-App hat ===== */
 /* Fehlermeldung beim App-Code */
 .hinweis.fehler {
@@ -1845,7 +1852,7 @@ section > h2,
 }
 
 /* Auf „Heute“ trägt der Body-Kasten die Ampelfarbe im Symbol */
-.heute-kasten[class*="ampel-"] .mit-symbol .symbol {
+.heute-karte[class*="ampel-"] .heute-zeile > .symbol {
   color: var(--ampel, var(--text-leise));
 }
 
@@ -2064,10 +2071,6 @@ button.body-kachel {
 }
 
 /* Kästen auf „Heute“, die man antippen kann (z. B. Body) */
-.heute-kasten.antippbar {
-  cursor: pointer;
-}
-
 /* Affirmationen im Tagebuch: aufklappbarer Kasten oben */
 #affirmationen {
   background: var(--flaeche);

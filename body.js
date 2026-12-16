@@ -52,11 +52,14 @@ function koerperKasten() {
   if (!neueste) return null;
   const k = neueste.koerper;
   const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
-  const kasten = infoKasten("Body · " + stand, k.fazit || "", (k.hinweise || []).slice(0, 2), ampelSymbol(k));
-  kasten.classList.add("antippbar", "ampel-" + (k.ampel || "keine"));
-  kasten.addEventListener("click", function () {
-    zeigeBereich("body");
-  });
+  const kasten = heuteKarte([heuteZeile({
+    bild: ampelSymbol(k),
+    label: "Body · " + stand,
+    name: k.fazit || "",
+    unter: (k.hinweise || []).slice(0, 2),
+    bereich: "body"
+  })]);
+  kasten.classList.add("ampel-" + (k.ampel || "keine"));
   return kasten;
 }
 
