@@ -3164,7 +3164,9 @@ function zeigeHeute() {
       bild: "hantel",
       name: gymName(ladeGymPlan(), gymEinheit(heute())),
       unter: !trainiert && offen >= tageUebrig
-        ? ["Wird knapp: noch " + offen + "×, " + tageText(tageUebrig)] : [],
+        ? ["Wird knapp: noch " + offen + "×, " + tageText(tageUebrig)]
+        : [trainiert ? "Heute trainiert · Training diese Woche"
+          : (gymSplit() > 1 ? "Als Nächstes dran · Training diese Woche" : "Training diese Woche")],
       wert: kraftTage + " von " + gymProWoche(),
       fertig: trainiert, bereich: "gym"
     }));
@@ -3387,7 +3389,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v43";
+const APP_VERSION = "v44";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
