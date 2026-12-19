@@ -244,7 +244,7 @@ function zeigeHabits() {
       zeigeHabits();
     });
 
-    // Knöpfe hoch, runter, Stift und Kreuz (nur sichtbar im Bearbeiten-Modus)
+    // Knöpfe hoch, runter, Herz, Stift und Kreuz (nur sichtbar im Bearbeiten-Modus)
     const alleHabits = ladeHabits();
     const position = alleHabits.findIndex(function (h) { return h.id === habit.id; });
     const verschiebeKnopf = function (symbolName, titel, richtung, gesperrt) {
@@ -258,6 +258,22 @@ function zeigeHabits() {
     };
     const hochKnopf = verschiebeKnopf("hoch", "Nach oben", -1, position === 0);
     const runterKnopf = verschiebeKnopf("runter", "Nach unten", 1, position === alleHabits.length - 1);
+
+    // Herz an/aus = Mindest-Habit (gefüllt = ja). Nur im Bearbeiten-Modus sichtbar.
+    const istMindest = mindestIds.includes(habit.id);
+    const herzKnopf = document.createElement("button");
+    herzKnopf.append(symbol("herz"));
+    herzKnopf.title = istMindest ? "Kein Mindest-Habit mehr" : "Als Mindest-Habit markieren";
+    herzKnopf.className = "bearbeiten" + (istMindest ? " an" : "");
+    herzKnopf.setAttribute("aria-pressed", istMindest ? "true" : "false");
+    herzKnopf.addEventListener("click", function () {
+      const einst = ladeEinstellungen();
+      einst.mindest = einst.mindest.filter(function (id) { return id !== habit.id; });
+      if (!istMindest) einst.mindest.push(habit.id);
+      speichern("einstellungen", einst);
+      zeigeHabits();
+      zeigeHeute();
+    });
 
     const umbenennenKnopf = document.createElement("button");
     umbenennenKnopf.append(symbol("stift"));
@@ -276,7 +292,7 @@ function zeigeHabits() {
     });
 
     const zeile = document.createElement("li");
-    zeile.append(hochKnopf, runterKnopf, knopf, umbenennenKnopf, entfernenKnopf);
+    zeile.append(hochKnopf, runterKnopf, knopf, herzKnopf, umbenennenKnopf, entfernenKnopf);
     liste.append(zeile);
   }
 
@@ -3518,7 +3534,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v46";
+const APP_VERSION = "v47";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
