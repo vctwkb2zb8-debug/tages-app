@@ -361,7 +361,7 @@ function fortschrittsKnopf(knopf) {
 // Angefangene Eingaben über ein Neuladen retten (nur bis die App geschlossen wird)
 // ----- Runder Plus-Knopf in Eingabezeilen (To-dos, Habits, Sportarten) -----
 // Blass, solange nichts getippt ist. Sobald Text da ist, füllt er sich. Beim Hinzufügen dreht sich
-// das Plus um 90° (es sieht danach wieder gleich aus, zeigt aber: angekommen). Ist das Feld leer,
+// das Plus (es sieht danach wieder gleich aus, zeigt aber: angekommen). Ist das Feld leer,
 // springt der Cursor hinein, statt eine Fehlermeldung zu zeigen.
 function aktualisierePlusKnoepfe() {
   for (const form of document.querySelectorAll("form.neu-form")) {
@@ -371,13 +371,28 @@ function aktualisierePlusKnoepfe() {
   }
 }
 
+// Das Plus dreht sich wie das Zahnrad der Einstellungen: EINE Zahl (x) hängt an einer Feder
+// (federSchritt). Jedes Hinzufügen setzt das Ziel um 1 höher = 180° weiter. Tippt man mitten in der
+// Drehung nochmal, dreht es ohne Ruck weiter (die Geschwindigkeit bleibt erhalten). Schnelle Drehung
+// macht das Plus kurz etwas kleiner, wie beim Zahnrad.
 function drehePlus(knopf) {
   const bild = knopf.querySelector(".symbol");
   if (!bild || wenigBewegung.matches) return;
-  bild.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }],
-    { duration: ZEIT_LANG - 80, easing: WECHSEL_KURVE });
-  knopf.animate([{ transform: "scale(0.9)" }, { transform: "scale(1)" }],
-    { duration: ZEIT, easing: WECHSEL_KURVE });
+  const dreh = knopf.plusDreh || (knopf.plusDreh = { x: 0, v: 0, ziel: 0, zeit: 0.55, bild: null, zeitpunkt: 0 });
+  dreh.ziel += 1;
+  if (dreh.bild !== null) return;   // die Schleife läuft schon und nimmt das neue Ziel mit
+  dreh.zeitpunkt = performance.now();
+  const schritt = function (jetzt) {
+    const dt = Math.min(0.05, Math.max(0, (jetzt - dreh.zeitpunkt) / 1000));
+    dreh.zeitpunkt = jetzt;
+    federSchritt(dreh, dt);
+    const ruht = Math.abs(dreh.x - dreh.ziel) < 0.002 && Math.abs(dreh.v) < 0.05;
+    if (ruht) { dreh.x = dreh.ziel = 0; dreh.v = 0; }   // 180° ist wieder das gleiche Bild: bei 0 anfangen
+    const klein = 1 - Math.min(0.2, Math.abs(dreh.v) * 0.07);
+    bild.style.transform = ruht ? "" : "rotate(" + 180 * dreh.x + "deg) scale(" + klein + ")";
+    dreh.bild = ruht ? null : requestAnimationFrame(schritt);
+  };
+  dreh.bild = requestAnimationFrame(schritt);
 }
 
 function richtePlusKnoepfeEin() {
