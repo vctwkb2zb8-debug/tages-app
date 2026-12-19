@@ -703,9 +703,14 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
 
   // 3. Umbauen – und den Anker an derselben Stelle des Bildschirms halten, statt die Seite
   // unter dem Finger wegrutschen zu lassen (z. B. wenn die Liste darüber kürzer wird)
+  // Safari rechnet das Zurücksetzen der Scroll-Position teils erst im nächsten Bild, darum noch zweimal nachprüfen.
   umbauen();
-  const sprung = anker.getBoundingClientRect().top - ankerAlt;
-  if (Math.abs(sprung) > 0.5) window.scrollBy({ top: sprung, left: 0, behavior: "instant" });
+  const haltAnker = function () {
+    const sprung = anker.getBoundingClientRect().top - ankerAlt;
+    if (Math.abs(sprung) > 0.5) window.scrollTo(window.scrollX, window.scrollY + sprung);
+  };
+  haltAnker();
+  requestAnimationFrame(function () { haltAnker(); requestAnimationFrame(haltAnker); });
 
   // 4. Die neue Ansicht kommt von der Gegenseite herein, Zeile für Zeile
   Array.from(inhalt.children).forEach(function (kind, i) {
@@ -714,18 +719,9 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
       { duration: ruhig ? 260 : 340, delay: ruhig ? 0 : 30 + Math.min(i, 8) * 22, easing: WECHSEL_KURVE, fill: "backwards" }));
   });
 
-  // 5. Alles darunter gleitet an seinen neuen Platz; neu Erschienenes blendet ein
-  const verschiebung = ankerAlt - anker.getBoundingClientRect().top;
+  // 5. Neu Erschienenes unter der Liste blendet ein (der Rest bleibt wegen des festgehaltenen Ankers an seinem Platz)
   nachfolger.forEach(function (e, i) {
-    if (warDa[i] && Math.abs(verschiebung) > 1) {
-      // kleine Verschiebung: genau dorthin gleiten; große: nur ein Stück gleiten und dabei einblenden
-      const weit = Math.abs(verschiebung) > (ruhig ? 30 : 100);
-      const grenze = ruhig ? 30 : 100;
-      const start = Math.max(-grenze, Math.min(grenze, verschiebung));
-      wechselBewegungen.push(e.animate(
-        [{ transform: "translateY(" + start + "px)", opacity: weit ? 0 : 1 }, { transform: "none", opacity: 1 }],
-        { duration: 340, easing: WECHSEL_KURVE }));
-    } else if (!warDa[i] && e.offsetParent !== null) {
+    if (!warDa[i] && e.offsetParent !== null) {
       wechselBewegungen.push(e.animate([{ opacity: 0 }, { opacity: 1 }],
         { duration: 260, delay: 100, easing: WECHSEL_KURVE, fill: "backwards" }));
     }
