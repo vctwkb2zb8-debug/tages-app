@@ -381,6 +381,7 @@ document.getElementById("habits-bearbeiten-knopf").addEventListener("click", fun
 document.getElementById("habit-neu").addEventListener("submit", function (ereignis) {
   ereignis.preventDefault(); // sonst lädt der Browser die Seite neu
   const eingabe = document.getElementById("habit-neu-name");
+  if (eingabe.value.trim() === "") return;   // leer: nichts tun (der Cursor springt ins Feld, siehe bewegung.js)
   fuegeHabitHinzu(eingabe.value.trim());
   eingabe.value = "";
 });
@@ -3538,7 +3539,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v49";
+const APP_VERSION = "v50";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

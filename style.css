@@ -892,14 +892,13 @@ button.heute-zeile:active {
 }
 
 /* Formular zum Hinzufügen */
-#habit-neu,
 .neu-form {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-bottom: 16px;
 }
 
-#habit-neu input,
 .neu-form input {
   flex: 1;
   min-width: 0;
@@ -2587,5 +2586,41 @@ html::-webkit-scrollbar,
 
   #habit-liste.bearbeiten-modus button.bearbeiten {
     animation: none;
+  }
+}
+
+/* Runder Plus-Knopf statt „Hinzufügen“: blass, solange nichts getippt ist, gefüllt sobald etwas da ist.
+   Nur in Eingabezeilen (.neu-form): die Klasse „plus-knopf“ gibt es auch bei anderen Knöpfen (Plus-Symbol
+   vor dem Text), die bleiben, wie sie sind. „.neu-form“ davor macht die Regel auch stärker als die für
+   Hauptknöpfe (button[type="submit"]). */
+.neu-form .plus-knopf {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--flaeche-hell);
+  color: var(--text-blass);
+  font-weight: normal;
+  transition: background var(--zeit) var(--kurve), color var(--zeit) var(--kurve), transform var(--zeit) var(--kurve);
+}
+
+.neu-form .plus-knopf .symbol {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.2;
+}
+
+.neu-form .plus-knopf.bereit {
+  background: var(--akzent);
+  color: var(--akzent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neu-form .plus-knopf {
+    transition: background var(--zeit-kurz) linear, color var(--zeit-kurz) linear;
   }
 }

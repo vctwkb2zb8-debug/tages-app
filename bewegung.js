@@ -359,6 +359,57 @@ function fortschrittsKnopf(knopf) {
 }
 
 // Angefangene Eingaben über ein Neuladen retten (nur bis die App geschlossen wird)
+// ----- Runder Plus-Knopf in Eingabezeilen (To-dos, Habits, Sportarten) -----
+// Blass, solange nichts getippt ist. Sobald Text da ist, füllt er sich. Beim Hinzufügen dreht sich
+// das Plus um 90° (es sieht danach wieder gleich aus, zeigt aber: angekommen). Ist das Feld leer,
+// springt der Cursor hinein, statt eine Fehlermeldung zu zeigen.
+function aktualisierePlusKnoepfe() {
+  for (const form of document.querySelectorAll("form.neu-form")) {
+    const eingabe = form.querySelector("input");
+    const knopf = form.querySelector(".plus-knopf");
+    if (eingabe && knopf) knopf.classList.toggle("bereit", eingabe.value.trim() !== "");
+  }
+}
+
+function drehePlus(knopf) {
+  const bild = knopf.querySelector(".symbol");
+  if (!bild || wenigBewegung.matches) return;
+  bild.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(90deg)" }],
+    { duration: ZEIT_LANG - 80, easing: WECHSEL_KURVE });
+  knopf.animate([{ transform: "scale(0.9)" }, { transform: "scale(1)" }],
+    { duration: ZEIT, easing: WECHSEL_KURVE });
+}
+
+function richtePlusKnoepfeEin() {
+  for (const form of document.querySelectorAll("form.neu-form")) {
+    const eingabe = form.querySelector("input");
+    const knopf = form.querySelector(".plus-knopf");
+    if (!eingabe || !knopf) continue;
+    eingabe.addEventListener("input", aktualisierePlusKnoepfe);
+    // Dieser Listener ist der erste: er sieht den Text noch, bevor die App das Feld leert
+    form.addEventListener("submit", function () {
+      if (eingabe.value.trim() === "") { eingabe.focus(); return; }
+      drehePlus(knopf);
+      setTimeout(aktualisierePlusKnoepfe, 0);   // nachdem die App das Feld geleert hat
+    });
+  }
+  aktualisierePlusKnoepfe();
+}
+
+// Etwas weich ausblenden (kleiner Schritt zur Seite, dann weg). Gibt ein Versprechen zurück,
+// das erfüllt ist, sobald alle fertig sind; danach darf die Liste neu aufgebaut werden.
+function weichAusblenden(elemente) {
+  const liste = Array.from(elemente).filter(Boolean);
+  const kurz = wenigBewegung.matches;
+  return Promise.all(liste.map(function (element, i) {
+    const bewegung = element.animate(
+      kurz ? [{ opacity: 1 }, { opacity: 0 }]
+           : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-16px)" }],
+      { duration: kurz ? 120 : ZEIT_KURZ + 20, delay: kurz ? 0 : i * 30, easing: KURVE_RAUS, fill: "forwards" });
+    return bewegung.finished.catch(function () {});
+  }));
+}
+
 const ENTWURF_FELDER = ["habit-neu-name", "import-text", "mailcode-text", "gym-import-text", "affirmationen-eingabe"];
 
 function merkeEntwurf() {
@@ -383,6 +434,7 @@ function holeEntwurfZurueck() {
     const feld = document.getElementById(id);
     if (feld) feld.value = entwurf.felder[id];
   }
+  aktualisierePlusKnoepfe();   // wiederhergestellter Text füllt den Plus-Knopf
   return entwurf.bereich;
 }
 
@@ -750,3 +802,5 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
     if (nummer === wechselNummer) huelle.classList.remove("wechselt");
   });
 }
+
+richtePlusKnoepfeEin();

@@ -83,9 +83,9 @@
 
     <!-- Bearbeiten: Habits hinzufügen, umbenennen, entfernen -->
     <button id="habits-bearbeiten-knopf" class="nebenknopf bearbeiten-knopf">Habits bearbeiten</button>
-    <form id="habit-neu" class="versteckt">
-      <input id="habit-neu-name" placeholder="Neues Habit, z. B. Wasser trinken" required>
-      <button type="submit">Hinzufügen</button>
+    <form id="habit-neu" class="neu-form versteckt">
+      <input id="habit-neu-name" placeholder="Neues Habit, z. B. Wasser trinken" autocomplete="off">
+      <button type="submit" class="plus-knopf" aria-label="Hinzufügen"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </form>
 
     <!-- Alten Verlauf aus der Notizen-App übernehmen (passiert nur auf diesem Gerät) -->
@@ -309,8 +309,8 @@
       <!-- Die Zeilen baut app.js (zeigeSportzieleFelder) -->
       <div id="einstellungen-sportziele"></div>
       <form id="sportart-neu" class="neu-form">
-        <input id="sportart-neu-name" placeholder="Sportart hinzufügen, z. B. Yoga" required>
-        <button type="submit">Hinzufügen</button>
+        <input id="sportart-neu-name" placeholder="Sportart hinzufügen, z. B. Yoga" autocomplete="off">
+        <button type="submit" class="plus-knopf" aria-label="Hinzufügen"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       </form>
       <p class="hinweis">Gym ist dasselbe Ziel wie „Trainings pro Woche“ in den Gym-Einstellungen (leer = 3). Bei den anderen heißt leer oder 0: kein Ziel.</p>
     </div>
