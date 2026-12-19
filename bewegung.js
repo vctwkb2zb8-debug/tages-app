@@ -701,8 +701,11 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   for (const bewegung of wechselBewegungen) bewegung.cancel();
   wechselBewegungen = [];
 
-  // 3. Umbauen
+  // 3. Umbauen – und den Anker an derselben Stelle des Bildschirms halten, statt die Seite
+  // unter dem Finger wegrutschen zu lassen (z. B. wenn die Liste darüber kürzer wird)
   umbauen();
+  const sprung = anker.getBoundingClientRect().top - ankerAlt;
+  if (Math.abs(sprung) > 0.5) window.scrollBy({ top: sprung, left: 0, behavior: "instant" });
 
   // 4. Die neue Ansicht kommt von der Gegenseite herein, Zeile für Zeile
   Array.from(inhalt.children).forEach(function (kind, i) {
