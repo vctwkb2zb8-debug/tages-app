@@ -1564,7 +1564,8 @@ function gymEditForm(einheit, uebung) {
 document.getElementById("gym-bearbeiten-knopf").addEventListener("click", function () {
   gymBearbeiten = !gymBearbeiten;
   gymEditId = null;
-  zeigeGym();
+  // weicher Übergang statt hartem Wechsel (bewegung.js)
+  weicherWechsel(document.getElementById("gym-uebungen"), this, zeigeGym);
 });
 
 
@@ -3372,7 +3373,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v36";
+const APP_VERSION = "v37";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

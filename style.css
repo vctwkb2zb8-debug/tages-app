@@ -12,6 +12,8 @@
   --text-blass: #555555;      /* Inaktives, Platzhalter */
   --akzent: #d8c8a2;          /* der einzige Farbton: erledigt, aktiv, Fortschritt */
   --akzent-text: #0a0a0a;     /* Schrift auf dem Akzent */
+  --haken: var(--text);       /* Abhak-Felder (Habits, Gym): weiß im dunklen, schwarz im hellen Modus */
+  --haken-text: var(--hintergrund);
   --warnung: #e08a7a;
   --rand-stark: #3d3d3d;      /* Rand von Knöpfen */
   --leiste: rgba(14, 14, 14, 0.94);   /* untere Leiste und Pausen-Timer */
@@ -810,9 +812,9 @@ button.heute-zeile:active {
 
 /* Erledigt: Kästchen voll im Akzent, Name etwas leiser */
 #habit-liste .erledigt .kaestchen {
-  background: var(--akzent);
-  border-color: var(--akzent);
-  color: var(--akzent-text);
+  background: var(--haken);
+  border-color: var(--haken);
+  color: var(--haken-text);
 }
 
 #habit-liste .erledigt {
@@ -821,8 +823,8 @@ button.heute-zeile:active {
 
 /* Teilweise: Kästchen mit Akzent-Rand */
 #habit-liste .teilweise .kaestchen {
-  border-color: var(--akzent);
-  color: var(--akzent);
+  border-color: var(--haken);
+  color: var(--haken);
 }
 
 /* Stern, Stift und Kreuz nur im Bearbeiten-Modus zeigen */
@@ -1124,8 +1126,8 @@ button.heute-zeile:active {
 /* Gemachter Satz: Haken im Akzent */
 .gym-satz.gemacht .gym-haken,
 .gym-haken-karte.gemacht .gym-haken {
-  background: var(--akzent);
-  color: var(--akzent-text);
+  background: var(--haken);
+  color: var(--haken-text);
 }
 
 .gym-letztes {
@@ -1681,7 +1683,7 @@ button.heute-zeile:active {
 }
 
 .verlauf-tabelle td.erledigt {
-  color: var(--akzent);
+  color: var(--haken);
 }
 
 .verlauf-tabelle td.teilweise {

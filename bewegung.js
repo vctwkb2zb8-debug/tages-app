@@ -656,3 +656,79 @@ function lassePerleLos() {
 }
 perleGriff.addEventListener("pointerup", lassePerleLos);
 perleGriff.addEventListener("pointercancel", lassePerleLos);
+
+
+// --- 6. Weicher Wechsel zwischen zwei Ansichten (z. B. Gym: Training ↔ Plan bearbeiten) ---
+// Die alte Ansicht blendet als Abbild aus, die neue blendet Zeile für Zeile ein und gleitet dabei
+// ein Stück hoch. Alles darunter (Knopf, Fortschritt …) rutscht an seinen neuen Platz, statt zu
+// springen. Die Kurve startet schnell und setzt sich sanft, ohne Nachwippen (wie eine gedämpfte Feder).
+// Wird mitten im Wechsel erneut umgeschaltet, beginnt der neue Wechsel dort, wo man gerade ist.
+const WECHSEL_KURVE = "cubic-bezier(0.22, 1, 0.36, 1)";
+let wechselBewegungen = [];
+
+// inhalt = der Bereich, dessen Kinder sich ändern; anker = ein Element darunter, das immer sichtbar ist;
+// umbauen = die Funktion, die den neuen Zustand aufbaut
+function weicherWechsel(inhalt, anker, umbauen) {
+  if (wenigBewegung.matches) { // „Bewegung reduzieren“: nur kurz einblenden
+    umbauen();
+    inhalt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+    return;
+  }
+
+  // 1. Messen, solange noch alles beim Alten ist (auch mitten in einer Bewegung stimmt, was man sieht)
+  const nachfolger = [];
+  for (let e = inhalt.nextElementSibling; e; e = e.nextElementSibling) nachfolger.push(e);
+  const warDa = nachfolger.map(function (e) { return e.offsetParent !== null; });
+  const ankerAlt = anker.getBoundingClientRect().top;
+  const rahmen = inhalt.getBoundingClientRect();
+  const bild = inhalt.cloneNode(true);
+  bild.removeAttribute("id");
+  bild.setAttribute("aria-hidden", "true");
+  bild.inert = true;
+  bild.classList.add("wechsel-bild");
+  Array.from(inhalt.children).forEach(function (kind, i) {
+    const stil = getComputedStyle(kind);
+    bild.children[i].style.opacity = stil.opacity;
+    bild.children[i].style.transform = stil.transform;
+  });
+  Object.assign(bild.style, {
+    position: "fixed", top: rahmen.top + "px", left: rahmen.left + "px",
+    width: rahmen.width + "px", margin: "0", pointerEvents: "none"
+  });
+
+  // 2. Was noch läuft, abbrechen
+  for (const altes of document.querySelectorAll(".wechsel-bild")) altes.remove();
+  for (const bewegung of wechselBewegungen) bewegung.cancel();
+  wechselBewegungen = [];
+
+  // 3. Umbauen
+  umbauen();
+
+  // 4. Die neue Ansicht blendet Zeile für Zeile ein
+  Array.from(inhalt.children).forEach(function (kind, i) {
+    wechselBewegungen.push(kind.animate(
+      [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+      { duration: 320, delay: 50 + Math.min(i, 8) * 25, easing: WECHSEL_KURVE, fill: "backwards" }));
+  });
+
+  // 5. Alles darunter gleitet an seinen neuen Platz; neu Erschienenes blendet ein
+  const verschiebung = ankerAlt - anker.getBoundingClientRect().top;
+  nachfolger.forEach(function (e, i) {
+    if (warDa[i] && Math.abs(verschiebung) > 1) {
+      // kleine Verschiebung: genau dorthin gleiten; große: nur ein Stück gleiten und dabei einblenden
+      const weit = Math.abs(verschiebung) > 100;
+      const start = Math.max(-100, Math.min(100, verschiebung));
+      wechselBewegungen.push(e.animate(
+        [{ transform: "translateY(" + start + "px)", opacity: weit ? 0 : 1 }, { transform: "none", opacity: 1 }],
+        { duration: 320, easing: WECHSEL_KURVE }));
+    } else if (!warDa[i] && e.offsetParent !== null) {
+      wechselBewegungen.push(e.animate([{ opacity: 0 }, { opacity: 1 }],
+        { duration: 260, delay: 100, easing: WECHSEL_KURVE, fill: "backwards" }));
+    }
+  });
+
+  // 6. Das Abbild der alten Ansicht blendet aus (liegt unter der unteren Leiste)
+  document.querySelector("nav").before(bild);
+  bild.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" })
+    .onfinish = function () { bild.remove(); };
+}
