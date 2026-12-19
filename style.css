@@ -713,12 +713,12 @@ button.heute-zeile:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--akzent-text);
+  color: var(--haken-text);
 }
 
 .heute-zeile.fertig .status {
-  background: var(--akzent);
-  border-color: var(--akzent);
+  background: var(--haken);
+  border-color: var(--haken);
 }
 
 .status .symbol {
@@ -2492,4 +2492,9 @@ html::-webkit-scrollbar,
 
 .scroll-griff.da {
   pointer-events: auto;
+}
+
+/* Während des seitlichen Wischens im Gym: nichts ragt über den Rand hinaus */
+.wechselt {
+  overflow-x: clip;
 }
