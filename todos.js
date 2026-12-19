@@ -15,16 +15,12 @@ function speichereTodos(liste) {
   speichern("todo-liste", liste);
 }
 
-// ---------------------------------------------------------------------------------
-// DEINE AUFGABE, Lars: Schreib diese Funktion selbst.
-//   Sie soll zählen, wie viele To-dos es gibt und wie viele davon erledigt sind, und beides
-//   zurückgeben, z. B. { erledigt: 2, gesamt: 5 }.
-//   Tipps: ladeTodos() gibt dir die Liste. Jedes To-do hat ein Feld "erledigt" (true/false).
-//   Mit liste.filter(function (t) { return … }).length kannst du Treffer zählen.
-//   Solange hier nur die 0 steht, zeigt „Heute“ keine To-do-Zeile.
-// ---------------------------------------------------------------------------------
+// Zählt die To-dos: wie viele es gibt und wie viele davon erledigt sind, z. B. { erledigt: 2, gesamt: 5 }.
+// Daraus macht todoZeile() die Zeile „To-dos 2 von 5“ auf der Startseite.
 function todoStand() {
-  return { erledigt: 0, gesamt: 0 };
+  const liste = ladeTodos();
+  const erledigt = liste.filter(function (t) { return t.erledigt; }).length;   // filter behält nur die erledigten
+  return { erledigt: erledigt, gesamt: liste.length };
 }
 
 // Die Zeile für „Heute“: „To-dos 2 von 5“. Bei leerer Liste gibt es keine Zeile.
