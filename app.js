@@ -132,7 +132,7 @@ const HABIT_VORLAGE = [
   { id: "abendessen", name: "Abendessen" },
   { id: "reflektieren", name: "Reflektieren" },
   { id: "achtsamkeit", name: "Achtsamkeit" },
-  { id: "dehnen", name: "Dehnen/Haltung" },
+  { id: "dehnen", name: "Mobility" },
   { id: "lesen", name: "Lesen" },
   { id: "sozial", name: "Sozial" },
   { id: "medikamente", name: "Medikamente" },
@@ -172,11 +172,11 @@ if (!laden("habits-morgen-ergaenzt", false)) {
   speichern("habits-morgen-ergaenzt", true);
 }
 
-// Namen, die zu einem bestehenden Habit gehören (damit z. B. „Dehnen“ kein zweites Habit anlegt)
+// Namen, die zu einem bestehenden Habit gehören (damit z. B. „Dehnen“ kein zweites Habit neben Mobility anlegt)
 const HABIT_FESTE_IDS = {
   "laufen": "laufen", "dehnen": "dehnen", "dehnen/haltung": "dehnen", "mobility": "dehnen",
   "krafttraining": "krafttraining", "kraft": "krafttraining", "gym": "krafttraining",
-  "schwimmen": "schwimmen", "affirmationen": "affirmationen"
+  "schwimmen": "schwimmen", "radfahren": "radfahren", "affirmationen": "affirmationen"
 };
 
 function habitIdFuerName(name, habits) {
@@ -336,7 +336,16 @@ function verschiebeHabit(id, richtung) {
 
 function fuegeHabitHinzu(name) {
   const habits = ladeHabits();
-  habits.push({ id: "p" + Date.now(), name: name }); // Date.now() = eindeutige Zahl
+  const gleich = function (n) { return n.trim().toLowerCase() === name.toLowerCase(); };
+  const fest = HABIT_FESTE_IDS[name.toLowerCase()];
+  const vorhanden = habits.find(function (h) { return gleich(h.name) || (fest && h.id === fest); });
+  if (vorhanden) {   // gibt es schon (auch unter einem anderen Namen für dasselbe)
+    zeigeLeiste("„" + vorhanden.name + "“ gibt es schon", null, 2500);
+    return;
+  }
+  const id = habitIdFuerName(name, habits);
+  // Dehnen, Dehnen/Haltung und Mobility sind dasselbe: es heißt überall Mobility
+  habits.push({ id: id, name: id === "dehnen" ? "Mobility" : name });
   speichern("checkliste-punkte", habits);
   zeigeHabits();
 }
@@ -903,7 +912,7 @@ zeigeAffirmationen();
 // Ein leerer Name heißt „Training A“ usw. Einheiten, die der Split gerade nicht nutzt,
 // bleiben gespeichert (falls man später wieder von 2 auf 3 wechselt).
 // "einheit" ist die Gewichtsart: "kg", "kg je Hand", "kg Scheiben gesamt", "nur Wdh." oder
-// "nur abhaken" (z. B. Dehnen: kein Gewicht, nur ein Haken pro Training).
+// "nur abhaken" (z. B. Mobility: kein Gewicht, nur ein Haken pro Training).
 //
 // Das TRAINING liegt unter "gym", ein Eintrag pro Tag:
 //   { "2026-10-26": { einheit: "A", saetze: { beinpresse: [{ kg: 69, wdh: 10 }, { kg: 69, wdh: 10 }] },
@@ -933,7 +942,7 @@ const GYM_STANDARD_PLAN = {
     gymUebung("seitheben", "Seitheben", "kg je Hand"),
     gymUebung("trizeps-kabel", "Trizepsdrücken (Kabel)"),
     gymUebung("pec-fly", "Pec Fly"),
-    gymUebung("dehnen", "Dehnen", "nur abhaken")
+    gymUebung("dehnen", "Mobility", "nur abhaken")
   ] },
   B: { name: "Gym B", untertitel: "Pull + Beine", uebungen: [
     gymUebung("beinbeuger", "Beinbeuger (Prone Leg Curl)"),
@@ -945,13 +954,13 @@ const GYM_STANDARD_PLAN = {
     gymUebung("rear-delt", "Rear Delt"),
     gymUebung("incline-curls", "Incline Curls", "kg je Hand"),
     gymUebung("hammer-curls", "Hammer Curls", "kg je Hand"),
-    gymUebung("dehnen", "Dehnen", "nur abhaken")
+    gymUebung("dehnen", "Mobility", "nur abhaken")
   ] }
 };
 
-// Einmalige Ergänzung (26.10.2026): „Dehnen“ als abhakbare Übung am Ende von Gym A und B,
-// auch in einem Plan, der schon auf dem Handy gespeichert ist. Wer Dehnen später löscht,
-// bekommt es nicht wieder zurück.
+// Einmalige Ergänzung (26.10.2026): „Mobility“ (früher „Dehnen“, id bleibt "dehnen") als abhakbare
+// Übung am Ende von Gym A und B, auch in einem Plan, der schon auf dem Handy gespeichert ist.
+// Wer sie später löscht, bekommt sie nicht wieder zurück.
 if (!laden("gym-dehnen-ergaenzt", false)) {
   const gespeichert = laden("gym-plan", null);
   if (gespeichert) {
@@ -959,12 +968,35 @@ if (!laden("gym-dehnen-ergaenzt", false)) {
       if (!gespeichert[einheit]) continue;
       const uebungen = gespeichert[einheit].uebungen;
       if (!uebungen.some(function (u) { return u.id === "dehnen"; })) {
-        uebungen.push(gymUebung("dehnen", "Dehnen", "nur abhaken"));
+        uebungen.push(gymUebung("dehnen", "Mobility", "nur abhaken"));
       }
     }
     speichern("gym-plan", gespeichert);
   }
   speichern("gym-dehnen-ergaenzt", true);
+}
+
+// Einmalige Umbenennung: „Dehnen/Haltung“ (Habit) und „Dehnen“ (Gym-Übung) heißen jetzt Mobility.
+// Die ids bleiben "dehnen", darum gehen weder Haken noch Verlauf verloren. Nur Einträge, die noch
+// den alten Namen tragen, werden umbenannt; wer sie selbst anders genannt hat, behält seinen Namen.
+if (!laden("mobility-umbenannt", false)) {
+  const habits = laden("checkliste-punkte", null);
+  if (habits) {
+    for (const h of habits) {
+      if (h.id === "dehnen" && h.name === "Dehnen/Haltung") h.name = "Mobility";
+    }
+    speichern("checkliste-punkte", habits);
+  }
+  const plan = laden("gym-plan", null);
+  if (plan) {
+    for (const einheit in plan) {
+      for (const u of (plan[einheit] && plan[einheit].uebungen) || []) {
+        if (u.id === "dehnen" && u.name === "Dehnen") u.name = "Mobility";
+      }
+    }
+    speichern("gym-plan", plan);
+  }
+  speichern("mobility-umbenannt", true);
 }
 
 let gymBearbeiten = false;   // Plan-bearbeiten-Modus an?
@@ -1208,7 +1240,7 @@ function zeigeGymUebungen(plan, einheit, tag) {
   const liste = document.getElementById("gym-uebungen");
 
   for (const uebung of plan[einheit].uebungen) {
-    // Übungen ohne Gewicht (z. B. Dehnen): nur ein Haken pro Training
+    // Übungen ohne Gewicht (z. B. Mobility): nur ein Haken pro Training
     if (uebung.einheit === "nur abhaken") {
       liste.append(gymHakenKarte(uebung, tag));
       continue;
@@ -1248,7 +1280,7 @@ function zeigeGymUebungen(plan, einheit, tag) {
   }
 }
 
-// Merkt sich einen Haken (z. B. Dehnen) für den gewählten Tag
+// Merkt sich einen Haken (z. B. Mobility) für den gewählten Tag
 function speichereHaken(uebungId, wert) {
   const gym = laden("gym", {});
   const tag = gym[gewaehlterTag] || { saetze: {} };
@@ -1262,7 +1294,7 @@ function speichereHaken(uebungId, wert) {
   gym[gewaehlterTag] = tag;
   speichern("gym", gym);
 
-  // Dehnen gemacht → auch das Habit „Dehnen/Haltung“ abhaken (nur wenn dort noch nichts steht)
+  // Mobility gemacht → auch das Habit „Mobility“ abhaken (nur wenn dort noch nichts steht)
   if (wert && uebungId === "dehnen" && !habitTag(gewaehlterTag)["dehnen"]) {
     setzeHabit(gewaehlterTag, "dehnen", "x");
     zeigeHabits();
@@ -1659,11 +1691,14 @@ function bereinigeGymImport(daten) {
     };
   }
 
-  // „Dehnen“ gehört zu jeder Einheit; fehlt es im Code, wird es angehängt
+  // „Mobility“ gehört zu jeder Einheit; fehlt es im Code, wird es angehängt
   for (const einheit of GYM_IMPORT_EINHEITEN) {
     const uebungen = sauber.plan[einheit].uebungen;
-    if (!uebungen.some(function (u) { return u.id === "dehnen"; })) {
-      uebungen.push(gymUebung("dehnen", "Dehnen", "nur abhaken"));
+    const dehnen = uebungen.find(function (u) { return u.id === "dehnen"; });
+    if (!dehnen) {
+      uebungen.push(gymUebung("dehnen", "Mobility", "nur abhaken"));
+    } else if (dehnen.name === "Dehnen") {
+      dehnen.name = "Mobility";   // ein älterer Export kennt nur den alten Namen
     }
   }
 
@@ -2561,7 +2596,7 @@ function zaehleHabit(id, von, bis) {
 
 
 // --- Wochenziele Sport ---
-// Jede Sportart zählt über ein Habit mit derselben id (Mobility = Habit „Dehnen/Haltung“).
+// Jede Sportart zählt über ein Habit mit derselben id (Mobility = Habit mit der id „dehnen“).
 // Gezählt werden nur volle Häkchen (✓), nicht ½. Wie oft pro Woche, steht in den Einstellungen.
 // Gym ist dieselbe Zahl wie das Gym-Ziel. Eigene Sportarten stehen in einstellungen.sportarten,
 // z. B. [{ id: "p123", name: "Yoga" }].
@@ -3389,7 +3424,7 @@ const BACKUP_SCHLUESSEL = [
   "gym-plan", "gym", "gym-review-ok",
   "einstellungen", "wecker", "name", "mail-daten", "todos",
   // kleine Merker, damit einmalige Umstellungen nach dem Einspielen nicht erneut laufen
-  "habits-vorlage-eingerichtet", "habits-morgen-ergaenzt", "gym-dehnen-ergaenzt", "tagebuch-bereinigt"
+  "habits-vorlage-eingerichtet", "habits-morgen-ergaenzt", "gym-dehnen-ergaenzt", "mobility-umbenannt", "tagebuch-bereinigt"
 ];
 
 // Wann zuletzt gesichert wurde („backup-um“, Millisekunden). Steht absichtlich nicht im
@@ -3548,7 +3583,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v51";
+const APP_VERSION = "v52";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
