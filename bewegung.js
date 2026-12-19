@@ -671,11 +671,8 @@ let wechselNummer = 0;
 // inhalt = der Bereich, dessen Kinder sich ändern; anker = ein Element darunter, das immer sichtbar ist;
 // umbauen = die Funktion, die den neuen Zustand aufbaut; richtung: 1 = wischt nach rechts, -1 = nach links
 function weicherWechsel(inhalt, anker, umbauen, richtung) {
-  if (wenigBewegung.matches) { // „Bewegung reduzieren“: nur kurz einblenden
-    umbauen();
-    inhalt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-    return;
-  }
+  // „Bewegung reduzieren“: derselbe Wisch, nur kurz, mit wenig Weg, ohne Staffelung und ohne weites Rutschen
+  const ruhig = wenigBewegung.matches;
 
   // 1. Messen, solange noch alles beim Alten ist (auch mitten in einer Bewegung stimmt, was man sieht)
   const nachfolger = [];
@@ -683,7 +680,7 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   const warDa = nachfolger.map(function (e) { return e.offsetParent !== null; });
   const ankerAlt = anker.getBoundingClientRect().top;
   const rahmen = inhalt.getBoundingClientRect();
-  const weg = Math.max(40, Math.min(90, Math.round(rahmen.width * 0.2))); // so weit wandert es seitlich
+  const weg = ruhig ? 24 : Math.max(40, Math.min(90, Math.round(rahmen.width * 0.2))); // so weit wandert es seitlich
   const bild = inhalt.cloneNode(true);
   bild.removeAttribute("id");
   bild.setAttribute("aria-hidden", "true");
@@ -711,7 +708,7 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   Array.from(inhalt.children).forEach(function (kind, i) {
     wechselBewegungen.push(kind.animate(
       [{ opacity: 0, transform: "translateX(" + (-richtung * weg) + "px)" }, { opacity: 1, transform: "none" }],
-      { duration: 340, delay: 30 + Math.min(i, 8) * 22, easing: WECHSEL_KURVE, fill: "backwards" }));
+      { duration: ruhig ? 260 : 340, delay: ruhig ? 0 : 30 + Math.min(i, 8) * 22, easing: WECHSEL_KURVE, fill: "backwards" }));
   });
 
   // 5. Alles darunter gleitet an seinen neuen Platz; neu Erschienenes blendet ein
@@ -719,8 +716,9 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   nachfolger.forEach(function (e, i) {
     if (warDa[i] && Math.abs(verschiebung) > 1) {
       // kleine Verschiebung: genau dorthin gleiten; große: nur ein Stück gleiten und dabei einblenden
-      const weit = Math.abs(verschiebung) > 100;
-      const start = Math.max(-100, Math.min(100, verschiebung));
+      const weit = Math.abs(verschiebung) > (ruhig ? 30 : 100);
+      const grenze = ruhig ? 30 : 100;
+      const start = Math.max(-grenze, Math.min(grenze, verschiebung));
       wechselBewegungen.push(e.animate(
         [{ transform: "translateY(" + start + "px)", opacity: weit ? 0 : 1 }, { transform: "none", opacity: 1 }],
         { duration: 340, easing: WECHSEL_KURVE }));
@@ -734,7 +732,7 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   document.querySelector("nav").before(bild);
   bild.animate(
     [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + (richtung * weg) + "px)" }],
-    { duration: 220, easing: WECHSEL_KURVE, fill: "forwards" })
+    { duration: ruhig ? 160 : 220, easing: WECHSEL_KURVE, fill: "forwards" })
     .onfinish = function () { bild.remove(); };
 
   // 7. Solange es wischt, ragt nichts über den Rand (nur der neueste Wechsel räumt auf)
