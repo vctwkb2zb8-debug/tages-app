@@ -827,6 +827,28 @@ button.heute-zeile:active {
   color: var(--haken);
 }
 
+/* Herz hinter einem Mindest-Habit: Umriss, gefüllt sobald erledigt */
+#habit-liste .habit-herz {
+  margin-left: auto;
+  padding-right: 6px;
+  display: flex;
+  color: var(--text-blass);
+}
+
+#habit-liste .habit-herz .symbol {
+  width: 18px;
+  height: 18px;
+  transition: fill 0.25s ease, color 0.25s ease;
+}
+
+#habit-liste .erledigt .habit-herz {
+  color: var(--text);
+}
+
+#habit-liste .erledigt .habit-herz .symbol {
+  fill: currentColor;
+}
+
 /* Stern, Stift und Kreuz nur im Bearbeiten-Modus zeigen */
 #habit-liste button.bearbeiten {
   display: none;

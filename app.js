@@ -142,6 +142,10 @@ const HABIT_VORLAGE = [
   { id: "krafttraining", name: "Krafttraining" }
 ];
 
+// Mindestanforderungen am Tag: Ist all das abgehakt, wird der Habits-Kasten erledigt.
+// Steht hier oben, weil zeigeHabits() schon beim Laden der Seite läuft und es braucht.
+const MINDEST_STANDARD = ["fruehstueck", "mittagessen", "abendessen", "reflektieren", "medikamente", "affirmationen"];
+
 // Einmalige Umstellung: die alten Startpunkte (Sport, Mahlzeiten, Dehnen) durch die
 // Vorlage ersetzen. Selbst hinzugefügte Punkte (id beginnt mit "p") bleiben erhalten.
 if (!laden("habits-vorlage-eingerichtet", false)) {
@@ -195,6 +199,7 @@ function zeigeHabits() {
   const tag = habitTag(gewaehlterTag);
   const liste = document.getElementById("habit-liste");
   liste.innerHTML = "";
+  const mindestIds = ladeEinstellungen().mindest;
 
   for (const habit of ladeHabits()) {
     const zustand = tag[habit.id] || "";
@@ -211,6 +216,14 @@ function zeigeHabits() {
     if (zustand === "/") kaestchen.textContent = "½";
 
     knopf.append(kaestchen, habit.name);
+    // Herz = Mindest-Habit (Einstellungen → Startseite); gefüllt, sobald erledigt
+    if (mindestIds.includes(habit.id)) {
+      const herz = document.createElement("span");
+      herz.className = "habit-herz";
+      herz.title = "Mindest-Habit";
+      herz.append(symbol("herz"));
+      knopf.append(herz);
+    }
     knopf.addEventListener("click", function () {
       // leer → x → / → leer
       const naechster = { "": "x", "x": "/", "/": "" }[zustand];
@@ -253,6 +266,10 @@ function zeigeHabits() {
     zeile.append(hochKnopf, runterKnopf, knopf, umbenennenKnopf, entfernenKnopf);
     liste.append(zeile);
   }
+
+  // Der Herz-Hinweis erscheint nur, wenn es mindestens ein Herz gibt
+  const hatHerzen = ladeHabits().some(function (h) { return mindestIds.includes(h.id); });
+  document.getElementById("habit-herz-hinweis").classList.toggle("versteckt", !hatHerzen);
 
   zeigeHappy();
   if (document.getElementById("habits-verlauf").open) zeigeHabitVerlauf();
@@ -3104,9 +3121,6 @@ document.getElementById("mailcode-uebernehmen").addEventListener("click", functi
 
 // --- Startseite zusammenbauen ---
 
-// Mindestanforderungen am Tag: Ist all das abgehakt, wird der Habits-Kasten grün.
-const MINDEST_STANDARD = ["fruehstueck", "mittagessen", "abendessen", "reflektieren", "medikamente", "affirmationen"];
-
 function zeigeHeute() {
   const kaesten = document.getElementById("heute-kaesten");
   kaesten.innerHTML = "";
@@ -3373,7 +3387,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v42";
+const APP_VERSION = "v43";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
