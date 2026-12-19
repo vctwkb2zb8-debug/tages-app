@@ -774,14 +774,16 @@ button.heute-zeile:active {
 
 
 /* ===== Habits ===== */
-#habit-liste {
+#habit-liste,
+#todo-liste {
   list-style: none;
   padding: 0;
   margin: 8px 0 16px;
   border-top: 1px solid var(--rand);
 }
 
-#habit-liste li {
+#habit-liste li,
+#todo-liste li {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -789,7 +791,8 @@ button.heute-zeile:active {
 }
 
 /* Jedes Habit ist ein großer Knopf über die ganze Breite */
-#habit-liste button.habit {
+#habit-liste button.habit,
+#todo-liste button.habit {
   flex: 1;                       /* nimmt den ganzen freien Platz */
   display: flex;
   align-items: center;
@@ -825,18 +828,21 @@ button.heute-zeile:active {
 }
 
 /* Erledigt: Kästchen voll im Akzent, Name etwas leiser */
-#habit-liste .erledigt .kaestchen {
+#habit-liste .erledigt .kaestchen,
+#todo-liste .erledigt .kaestchen {
   background: var(--haken);
   border-color: var(--haken);
   color: var(--haken-text);
 }
 
-#habit-liste .erledigt {
+#habit-liste .erledigt,
+#todo-liste .erledigt {
   color: var(--text-leise);
 }
 
 /* Teilweise: Kästchen mit Akzent-Rand */
-#habit-liste .teilweise .kaestchen {
+#habit-liste .teilweise .kaestchen,
+#todo-liste .teilweise .kaestchen {
   border-color: var(--haken);
   color: var(--haken);
 }
@@ -864,14 +870,16 @@ button.heute-zeile:active {
 }
 
 /* Herz, Stift und Kreuz nur im Bearbeiten-Modus zeigen */
-#habit-liste button.bearbeiten {
+#habit-liste button.bearbeiten,
+#todo-liste button.bearbeiten {
   display: none;
   background: none;
   padding: 10px;
   color: var(--text-leise);
 }
 
-#habit-liste.bearbeiten-modus button.bearbeiten {
+#habit-liste.bearbeiten-modus button.bearbeiten,
+#todo-liste.bearbeiten-modus button.bearbeiten {
   display: block;
   padding: 10px 7px;             /* fünf Knöpfe pro Zeile: etwas enger */
   animation: einblenden var(--zeit) var(--kurve) both;
@@ -883,11 +891,13 @@ button.heute-zeile:active {
 }
 
 /* Mindest-Habit: Herz gefüllt im Akzent */
-#habit-liste button.bearbeiten.an {
+#habit-liste button.bearbeiten.an,
+#todo-liste button.bearbeiten.an {
   color: var(--akzent);
 }
 
-#habit-liste button.bearbeiten.an .symbol {
+#habit-liste button.bearbeiten.an .symbol,
+#todo-liste button.bearbeiten.an .symbol {
   fill: currentColor;
 }
 
@@ -2547,13 +2557,15 @@ html::-webkit-scrollbar,
 /* ===== Einheitliche Bewegung: Abhaken (Haken zeichnet sich, ½ blendet ein, Füllung gleitet) ===== */
 
 /* Haken und ½ sind immer im Kästchen; je nach Zustand blendet das CSS sie ein */
-#habit-liste .kaestchen .symbol path {
+#habit-liste .kaestchen .symbol path,
+#todo-liste .kaestchen .symbol path {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
   transition: stroke-dashoffset var(--zeit) var(--kurve) 0.05s;
 }
 
-#habit-liste .erledigt .kaestchen .symbol path {
+#habit-liste .erledigt .kaestchen .symbol path,
+#todo-liste .erledigt .kaestchen .symbol path {
   stroke-dashoffset: 0;
 }
 
@@ -2576,7 +2588,9 @@ html::-webkit-scrollbar,
 /* „Bewegung reduzieren“: nur kurzes Ein- und Ausblenden, nichts zeichnet sich oder wandert */
 @media (prefers-reduced-motion: reduce) {
   #habit-liste .kaestchen .symbol path,
-  #habit-liste .kaestchen .halb {
+  #todo-liste .kaestchen .symbol path,
+  #habit-liste .kaestchen .halb,
+  #todo-liste .todo-text {
     transition: opacity var(--zeit-kurz) linear, color var(--zeit-kurz) linear;
   }
 
@@ -2584,6 +2598,7 @@ html::-webkit-scrollbar,
     transform: none;
   }
 
+  #todo-liste.bearbeiten-modus button.bearbeiten,
   #habit-liste.bearbeiten-modus button.bearbeiten {
     animation: none;
   }
@@ -2623,4 +2638,61 @@ html::-webkit-scrollbar,
   .neu-form .plus-knopf {
     transition: background var(--zeit-kurz) linear, color var(--zeit-kurz) linear;
   }
+}
+
+
+/* ===== To-dos ===== */
+
+/* Startkarte bei leerer Liste */
+.start-karte {
+  background: var(--flaeche);
+  border: 1px solid var(--rand);
+  border-radius: 18px;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.start-karte h3 {
+  margin: 0 0 8px;
+}
+
+.start-karte button {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.start-knopf {
+  background: var(--akzent);
+  color: var(--akzent-text);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px;
+  font-size: 16px;
+}
+
+/* To-do-Text: die Linie zieht sich von links durch jede Zeile (nicht ruckartig durchgestrichen) */
+#todo-liste .todo-text {
+  flex: 0 1 auto;
+  display: block;
+  width: fit-content;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  background-image: linear-gradient(to bottom, transparent calc(56% - 0.75px), var(--text-blass) calc(56% - 0.75px), var(--text-blass) calc(56% + 0.75px), transparent calc(56% + 0.75px));
+  background-repeat: repeat-y;
+  background-size: 0% 1.4em;
+  transition: background-size var(--zeit) var(--kurve), color var(--zeit-kurz) var(--kurve);
+}
+
+#todo-liste .erledigt .todo-text {
+  background-size: 100% 1.4em;
+  text-decoration: none;
+}
+
+#todo-aufraeumen {
+  margin-bottom: 12px;
+  /* Symbol vor dem Text: Haken */
+  --knopf-symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }

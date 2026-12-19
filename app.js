@@ -2030,8 +2030,10 @@ document.getElementById("gym-verlauf").addEventListener("toggle", function () {
 // Was dort nicht steht, hat den Standardwert.
 
 // Die Bereiche unten in der Leiste („Heute“ ist immer da)
+// standardAus: ist am Anfang aus, bis jemand es in den Einstellungen einschaltet
 const REITER = [
   { id: "habits", name: "Habits" },
+  { id: "todos", name: "To-dos", standardAus: true },
   { id: "tagebuch", name: "Tagebuch (mit Affirmationen)" },
   { id: "body", name: "Body" },
   { id: "gym", name: "Gym" }
@@ -2044,6 +2046,7 @@ const KAESTEN = [
   { id: "koerper", name: "Body (Garmin)", reiter: "body" },
   { id: "affirmationen", name: "Affirmationen", reiter: "tagebuch" },
   { id: "habits", name: "Habits", reiter: "habits" },
+  { id: "todos", name: "To-dos", reiter: "todos" },
   { id: "training", name: "Training", reiter: "gym" },
   { id: "tagebuch", name: "Tagebuch", reiter: "tagebuch" },
   { id: "sport", name: "Sport diese Woche", reiter: "habits" },
@@ -2077,7 +2080,9 @@ function speichereEinstellung(gruppe, id, wert) {
 
 // Ist ein Bereich eingeschaltet?
 function reiterAn(id) {
-  return ladeEinstellungen().reiter[id] !== false;
+  const wert = ladeEinstellungen().reiter[id];
+  if (wert !== undefined) return wert;   // selbst gewählt
+  return !REITER.find(function (r) { return r.id === id; }).standardAus;   // sonst: so, wie in REITER vorgesehen
 }
 
 // Wird ein Kasten auf der Startseite gezeigt? (eigener Schalter und sein Bereich an)
@@ -3303,6 +3308,10 @@ function zeigeHeute() {
     fertig: erledigt === gezaehlt.length, bereich: "habits"
   }));
 
+  // To-dos: eine Zeile „x von y“, solange es welche gibt (todos.js)
+  const todos = todoZeile();
+  if (kastenAn("todos") && todos) aufgaben.push(todos);
+
   // Gym: wenn heute trainiert wurde, oder wenn das Wochenziel noch nicht erreicht ist
   const kraftTage = kraftTageDieseWoche();
   const trainiert = gymTrainiert(heute());
@@ -3375,7 +3384,7 @@ function zeigeHeute() {
 // sollen hier weder mitgesichert noch beim Einspielen überschrieben werden.
 // Neuer Speicher-Schlüssel in der App? Dann hier ergänzen!
 const BACKUP_SCHLUESSEL = [
-  "checkliste-punkte", "habits-tage", "happy", "mindest-habits", "sport-ziele",
+  "checkliste-punkte", "habits-tage", "happy", "mindest-habits", "sport-ziele", "todo-liste",
   "tagebuch", "affirmationen-text", "wochen-reflexion",
   "gym-plan", "gym", "gym-review-ok",
   "einstellungen", "wecker", "name", "mail-daten", "todos",
@@ -3539,7 +3548,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v50";
+const APP_VERSION = "v51";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3569,7 +3578,7 @@ const aktualisierenBalken = fortschrittsKnopf(document.getElementById("app-aktua
 document.getElementById("app-aktualisieren").addEventListener("click", function () {
   if (aktualisierenBalken.laeuft) return; // Doppelklicks gesperrt
   const meldung = document.getElementById("app-aktualisieren-meldung");
-  const dateien = ["index.html", "style.css", "bewegung.js", "klimmzug.js", "symbole.js", "body.js", "app.js", "service-worker.js", "manifest.json"];
+  const dateien = ["index.html", "style.css", "bewegung.js", "klimmzug.js", "symbole.js", "body.js", "todos.js", "app.js", "service-worker.js", "manifest.json"];
   const schritte = dateien.length + 2; // + Service Worker abmelden + Lager leeren
   let erledigt = 0;
   let abgebrochen = false; // Nachzügler eines gescheiterten Versuchs dürfen nichts mehr anzeigen
@@ -3658,6 +3667,9 @@ function zeigeBereich(name) {
   }
   if (name === "body") {
     zeigeBody();
+  }
+  if (name === "todos") {
+    zeigeTodos();
   }
   if (name === "einstellungen") {
     zeigeEinstellungen();

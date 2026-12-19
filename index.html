@@ -108,6 +108,23 @@
     </details>
   </section>
 
+  <!-- To-dos: Aufgaben eintippen, abhaken, sortieren (alles füllt todos.js) -->
+  <section id="todos">
+    <h2>To-dos</h2>
+    <form id="todo-neu" class="neu-form">
+      <input id="todo-neu-text" placeholder="Neue Aufgabe" autocomplete="off">
+      <button type="submit" class="plus-knopf" aria-label="Hinzufügen"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </form>
+    <div id="todo-start" class="start-karte versteckt">
+      <h3>Noch keine To-dos</h3>
+      <button id="todo-start-knopf" class="start-knopf">Erste Aufgabe eintragen</button>
+    </div>
+    <ul id="todo-liste"></ul>
+    <p id="todo-halten-hinweis" class="hinweis versteckt">Zum Entfernen das Kreuz 1 Sekunde gedrückt halten.</p>
+    <button id="todo-aufraeumen" class="nebenknopf versteckt">Erledigte aufräumen</button>
+    <button id="todo-bearbeiten-knopf" class="nebenknopf bearbeiten-knopf">Bearbeiten</button>
+  </section>
+
   <section id="tagebuch">
     <h2>Tagebuch</h2>
 
@@ -377,6 +394,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.5l3 3 5-6"/></svg>
       Habits
     </button>
+    <button data-bereich="todos" class="versteckt">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+      To-dos
+    </button>
     <button data-bereich="tagebuch">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></svg>
       Tagebuch
@@ -397,6 +418,7 @@
   <script src="klimmzug.js"></script>
   <script src="symbole.js"></script>
   <script src="body.js"></script>
+  <script src="todos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

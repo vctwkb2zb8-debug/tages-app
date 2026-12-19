@@ -410,7 +410,7 @@ function weichAusblenden(elemente) {
   }));
 }
 
-const ENTWURF_FELDER = ["habit-neu-name", "import-text", "mailcode-text", "gym-import-text", "affirmationen-eingabe"];
+const ENTWURF_FELDER = ["habit-neu-name", "todo-neu-text", "import-text", "mailcode-text", "gym-import-text", "affirmationen-eingabe"];
 
 function merkeEntwurf() {
   const felder = {};
