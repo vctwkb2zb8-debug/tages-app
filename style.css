@@ -1,7 +1,7 @@
 /* ===== Farbpalette =====
    Alle Farben stehen hier an EINER Stelle (sogenannte CSS-Variablen).
    Weiter unten wird nur noch mit var(--name) auf sie verwiesen.
-   Die App ist immer dunkel: fast schwarz, helle Schrift, ein warmer Akzent. */
+   Dunkel: fast schwarz mit weißem Akzent, hell: weiß mit schwarzem Akzent (kein Farbton). */
 :root {
   --hintergrund: #0a0a0a;     /* Seitenhintergrund, passt zum Icon */
   --flaeche: #141414;         /* Karten und Eingabefelder */
@@ -10,7 +10,7 @@
   --text: #ededed;
   --text-leise: #8a8a8a;      /* Nebeninfos wie Datum */
   --text-blass: #555555;      /* Inaktives, Platzhalter */
-  --akzent: #d8c8a2;          /* der einzige Farbton: erledigt, aktiv, Fortschritt */
+  --akzent: #f2f2f2;          /* Akzent: erledigt, aktiv, Fortschritt. Dunkel: fast weiß, hell: schwarz */
   --akzent-text: #0a0a0a;     /* Schrift auf dem Akzent */
   --haken: var(--text);       /* Abhak-Felder (Habits, Gym): weiß im dunklen, schwarz im hellen Modus */
   --haken-text: var(--hintergrund);
@@ -35,7 +35,7 @@
     --text: #111111;
     --text-leise: #6a6a68;
     --text-blass: #a3a3a0;
-    --akzent: #111111;        /* im hellen Modus: schwarz statt beige */
+    --akzent: #111111;        /* im hellen Modus: schwarz */
     --akzent-text: #ffffff;
     --warnung: #c4472f;
     --rand-stark: #c9c9c6;
