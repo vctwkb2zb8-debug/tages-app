@@ -3,6 +3,18 @@
    Weiter unten wird nur noch mit var(--name) auf sie verwiesen.
    Dunkel: fast schwarz mit weißem Akzent, hell: weiß mit schwarzem Akzent (kein Farbton). */
 :root {
+  /* Bewegung: ein gemeinsamer Satz Zeiten und Kurven für die ganze App (dazu bewegung.js).
+     --kurve      = weiche Feder ohne Überschwingen (dieselbe wie WECHSEL_KURVE in bewegung.js):
+                    schnell los, sanft angekommen. Für alles, was erscheint, sich bewegt oder zurückfedert.
+     --kurve-raus = Verschwinden: kurz und beschleunigend, damit nichts im Weg bleibt.
+     --kurve-blatt = nur für die Einstellungs-Blätter, deren Gefühl bleibt, wie es ist. */
+  --kurve: cubic-bezier(0.22, 1, 0.36, 1);
+  --kurve-raus: cubic-bezier(0.5, 0, 0.75, 0);
+  --kurve-blatt: cubic-bezier(0.32, 0.72, 0, 1);
+  --zeit-druck: 0.1s;         /* Antippen: sofort */
+  --zeit-kurz: 0.2s;          /* Farben, Ein- und Ausblenden */
+  --zeit: 0.35s;              /* normale Bewegungen */
+  --zeit-lang: 0.5s;          /* große Flächen */
   --hintergrund: #0a0a0a;     /* Seitenhintergrund, passt zum Icon */
   --flaeche: #141414;         /* Karten und Eingabefelder */
   --flaeche-hell: #1e1e1e;    /* Knöpfe, Felder in Karten */
@@ -276,7 +288,7 @@ summary::after {
   border-right: 1.5px solid var(--text-leise);
   border-bottom: 1.5px solid var(--text-leise);
   transform: rotate(45deg);      /* ein auf die Spitze gestelltes Winkelchen = Pfeil nach unten */
-  transition: transform 0.2s;
+  transition: transform var(--zeit) var(--kurve);
 }
 
 details[open] > summary::after {
@@ -374,7 +386,7 @@ section > h2,
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  transition: transform 0.1s ease-out;
+  transition: transform var(--zeit) var(--kurve);
 }
 
 .spotify-knopf:active {
@@ -471,7 +483,7 @@ section > h2,
   background: inherit;           /* deckt die Seite darunter ab */
   transform: translateX(100%);
   visibility: hidden;            /* erst nach dem Wegfahren unsichtbar */
-  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.42s, visibility 0s 0.42s;
+  transition: transform 0.42s var(--kurve-blatt), opacity 0.42s, visibility 0s 0.42s;
 }
 
 /* die erste Ebene weicht nur ein Stück nach links und verblasst – zurück geht es denselben Weg */
@@ -485,7 +497,7 @@ section > h2,
   transform: none;
   opacity: 1;
   visibility: visible;
-  transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.42s, visibility 0s;
+  transition: transform 0.42s var(--kurve-blatt), opacity 0.42s, visibility 0s;
 }
 
 /* Zurück-Pfeil links neben der Überschrift */
@@ -645,7 +657,7 @@ section > h2,
   font-size: 16px;
   color: var(--text);
   text-decoration: none;
-  transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+  transition: transform var(--zeit) var(--kurve), opacity var(--zeit-kurz) var(--kurve);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -791,6 +803,8 @@ button.heute-zeile:active {
 
 /* Das Kästchen links: leer, Haken oder ½ */
 .kaestchen {
+  position: relative;
+  transition: background var(--zeit-kurz) var(--kurve), border-color var(--zeit-kurz) var(--kurve), color var(--zeit-kurz) var(--kurve);
   flex: none;
   width: 24px;
   height: 24px;
@@ -838,7 +852,7 @@ button.heute-zeile:active {
 #habit-liste .habit-herz .symbol {
   width: 18px;
   height: 18px;
-  transition: fill 0.25s ease, color 0.25s ease;
+  transition: fill var(--zeit) var(--kurve), color var(--zeit) var(--kurve);
 }
 
 #habit-liste .erledigt .habit-herz {
@@ -860,6 +874,7 @@ button.heute-zeile:active {
 #habit-liste.bearbeiten-modus button.bearbeiten {
   display: block;
   padding: 10px 7px;             /* fünf Knöpfe pro Zeile: etwas enger */
+  animation: einblenden var(--zeit) var(--kurve) both;
 }
 
 /* Im Bearbeiten-Modus ersetzt der Herz-Knopf das Anzeige-Herz */
@@ -1423,7 +1438,7 @@ button.heute-zeile:active {
   border-radius: 14px;
   background: var(--rand);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--zeit-kurz) var(--kurve);
 }
 
 /* Der runde Knopf im Schalter */
@@ -1436,7 +1451,7 @@ button.heute-zeile:active {
   height: 22px;
   border-radius: 50%;
   background: var(--text-leise);
-  transition: transform 0.2s, background 0.2s;
+  transition: transform var(--zeit) var(--kurve), background var(--zeit-kurz) var(--kurve);
 }
 
 .schalter:checked {
@@ -1528,7 +1543,7 @@ button.heute-zeile:active {
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
-  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+  transition: opacity var(--zeit-kurz) var(--kurve-raus), transform var(--zeit-kurz) var(--kurve-raus);
 }
 
 
@@ -1919,7 +1934,7 @@ button.heute-zeile:active {
 }
 
 button.body-kachel {
-  transition: transform 0.15s ease-out, border-color 0.3s;
+  transition: transform var(--zeit) var(--kurve), border-color var(--zeit-kurz) var(--kurve);
 }
 
 .body-kachel.aktiv {
@@ -1944,7 +1959,7 @@ button.body-kachel {
   height: 14px;
   margin-left: auto;
   color: var(--text-blass);
-  transition: transform 0.45s cubic-bezier(0.45, 0.05, 0.15, 1);
+  transition: transform var(--zeit-lang) var(--kurve);
 }
 
 .body-kachel.aktiv .body-kachel-pfeil {
@@ -1979,7 +1994,7 @@ button.body-kachel {
   grid-template-rows: 0fr;
   opacity: 0;
   scroll-margin-bottom: 90px;    /* beim Nachscrollen über der unteren Leiste bleiben */
-  transition: grid-template-rows 0.5s cubic-bezier(0.45, 0.05, 0.15, 1), opacity 0.35s ease;
+  transition: grid-template-rows var(--zeit-lang) var(--kurve), opacity var(--zeit) var(--kurve);
 }
 
 .body-klappe.offen {
@@ -2138,7 +2153,7 @@ button.body-kachel {
 
 /* Antippen: Knöpfe geben sofort nach und federn beim Loslassen zurück */
 button {
-  transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+  transition: transform var(--zeit) var(--kurve), opacity var(--zeit-kurz) var(--kurve);
 }
 
 button:active {
@@ -2172,7 +2187,7 @@ button:disabled:active,
   opacity: 0.3;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.25s ease-out;   /* losgelassen: zügig zurück */
+  transition: transform var(--zeit) var(--kurve);   /* losgelassen: sanft zurück */
   pointer-events: none;
 }
 
@@ -2204,14 +2219,14 @@ button:disabled:active,
   opacity: 0;
   visibility: hidden;
   transform: translateY(16px);
-  transition: opacity 0.2s, transform 0.2s ease-out, visibility 0s 0.2s;
+  transition: opacity var(--zeit-kurz) var(--kurve-raus), transform var(--zeit-kurz) var(--kurve-raus), visibility 0s var(--zeit-kurz);
 }
 
 .melde-leiste.da {
   opacity: 1;
   visibility: visible;
   transform: none;
-  transition: opacity 0.2s, transform 0.2s ease-out;
+  transition: opacity var(--zeit-kurz) var(--kurve), transform var(--zeit) var(--kurve);
 }
 
 .melde-leiste button {
@@ -2325,7 +2340,7 @@ nav button {
   opacity: 0;
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.3s ease-out, opacity 0.3s;
+  transition: transform var(--zeit) var(--kurve), opacity var(--zeit) var(--kurve);
   pointer-events: none;
 }
 
@@ -2386,13 +2401,13 @@ nav button {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
   opacity: 0;
   transform: scale(0.4);
-  transition: transform 0.14s ease-in, opacity 0.14s ease-in;   /* Schließen: schneller */
+  transition: transform 0.14s var(--kurve-raus), opacity 0.14s var(--kurve-raus);   /* Schließen: schneller */
 }
 
 .menue.offen {
   opacity: 1;
   transform: scale(1);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease-out;
+  transition: transform var(--zeit) var(--kurve), opacity var(--zeit-kurz) var(--kurve);
 }
 
 .menue button {
@@ -2486,7 +2501,7 @@ html::-webkit-scrollbar,
   pointer-events: none;
   opacity: 0;
   transform: translateX(8px);    /* kommt vom Rand herein und geht dorthin zurück */
-  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+  transition: opacity var(--zeit) var(--kurve), transform var(--zeit) var(--kurve);
 }
 
 .scroll-spur {
@@ -2527,4 +2542,50 @@ html::-webkit-scrollbar,
 /* Während des seitlichen Wischens im Gym: nichts ragt über den Rand hinaus */
 .wechselt {
   overflow-x: clip;
+}
+
+
+/* ===== Einheitliche Bewegung: Abhaken (Haken zeichnet sich, ½ blendet ein, Füllung gleitet) ===== */
+
+/* Haken und ½ sind immer im Kästchen; je nach Zustand blendet das CSS sie ein */
+#habit-liste .kaestchen .symbol path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset var(--zeit) var(--kurve) 0.05s;
+}
+
+#habit-liste .erledigt .kaestchen .symbol path {
+  stroke-dashoffset: 0;
+}
+
+#habit-liste .kaestchen .halb {
+  position: absolute;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity var(--zeit-kurz) var(--kurve), transform var(--zeit) var(--kurve);
+}
+
+#habit-liste .teilweise .kaestchen .halb {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes einblenden {
+  from { opacity: 0; transform: scale(0.8); }
+}
+
+/* „Bewegung reduzieren“: nur kurzes Ein- und Ausblenden, nichts zeichnet sich oder wandert */
+@media (prefers-reduced-motion: reduce) {
+  #habit-liste .kaestchen .symbol path,
+  #habit-liste .kaestchen .halb {
+    transition: opacity var(--zeit-kurz) linear, color var(--zeit-kurz) linear;
+  }
+
+  #habit-liste .kaestchen .halb {
+    transform: none;
+  }
+
+  #habit-liste.bearbeiten-modus button.bearbeiten {
+    animation: none;
+  }
 }

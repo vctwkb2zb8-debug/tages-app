@@ -9,6 +9,14 @@ document.addEventListener("touchstart", function () {}, { passive: true });
 // Hat man im Handy „Bewegung reduzieren“ eingeschaltet?
 const wenigBewegung = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+// Gemeinsame Zeiten (Millisekunden) und Kurven für Bewegungen, die in JavaScript laufen.
+// Sie sind dieselben wie die CSS-Variablen --zeit-kurz, --zeit, --zeit-lang, --kurve-raus
+// ganz oben in style.css; wer eine ändert, ändert beide.
+const ZEIT_KURZ = 200;
+const ZEIT = 350;
+const ZEIT_LANG = 500;
+const KURVE_RAUS = "cubic-bezier(0.5, 0, 0.75, 0)";
+
 // Für scrollIntoView: weich scrollen, außer bei „Bewegung reduzieren“
 function scrollArt() {
   return wenigBewegung.matches ? "auto" : "smooth";

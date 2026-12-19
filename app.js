@@ -207,6 +207,8 @@ function setzeHabit(datum, id, zustand) {
   speichern("habits-tage", alleTage);
 }
 
+let habitUhr = null;   // wartet kurz nach dem Abhaken, damit die Animation zu Ende laufen kann
+
 // Baut die Habit-Liste für den gewählten Tag neu auf
 function zeigeHabits() {
   const tag = habitTag(gewaehlterTag);
@@ -223,10 +225,13 @@ function zeigeHabits() {
     if (zustand === "x") knopf.classList.add("erledigt");
     if (zustand === "/") knopf.classList.add("teilweise");
 
+    // Haken und ½ sind immer da; style.css blendet je nach Zustand das Richtige weich ein
     const kaestchen = document.createElement("span");
     kaestchen.className = "kaestchen";
-    if (zustand === "x") kaestchen.append(symbol("haken"));
-    if (zustand === "/") kaestchen.textContent = "½";
+    const halb = document.createElement("span");
+    halb.className = "halb";
+    halb.textContent = "½";
+    kaestchen.append(symbol("haken"), halb);
 
     knopf.append(kaestchen, habit.name);
     // Herz = Mindest-Habit (Einstellungen → Startseite); gefüllt, sobald erledigt
@@ -238,10 +243,21 @@ function zeigeHabits() {
       knopf.append(herz);
     }
     knopf.addEventListener("click", function () {
-      // leer → x → / → leer
-      const naechster = { "": "x", "x": "/", "/": "" }[zustand];
+      // leer → x → / → leer. Der Stand wird frisch gelesen (nicht der beim Zeichnen), damit
+      // schnelles Mehrfachtippen nicht ins Leere läuft.
+      const aktuell = habitTag(gewaehlterTag)[habit.id] || "";
+      const naechster = { "": "x", "x": "/", "/": "" }[aktuell];
       setzeHabit(gewaehlterTag, habit.id, naechster);
-      zeigeHabits();
+      // Sofort an Ort und Stelle umschalten: Füllung, Haken und ½ laufen sanft (style.css).
+      knopf.classList.toggle("erledigt", naechster === "x");
+      knopf.classList.toggle("teilweise", naechster === "/");
+      if (!wenigBewegung.matches) {
+        kaestchen.animate([{ transform: "scale(0.84)" }, { transform: "scale(1)" }],
+          { duration: ZEIT + 70, easing: WECHSEL_KURVE });
+      }
+      // Erst danach den Rest (Herz, Zähler, Verlauf) neu aufbauen
+      clearTimeout(habitUhr);
+      habitUhr = setTimeout(zeigeHabits, wenigBewegung.matches ? 100 : ZEIT + 70);
     });
 
     // Knöpfe hoch, runter, Herz, Stift und Kreuz (nur sichtbar im Bearbeiten-Modus)
@@ -3522,7 +3538,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v48";
+const APP_VERSION = "v49";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
