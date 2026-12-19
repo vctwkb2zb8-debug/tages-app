@@ -2142,18 +2142,6 @@ function zeigeEinstellungen() {
   document.getElementById("einstellungen-wecker").value = laden("wecker", "08:00");
   zeigeSportzieleFelder();
 
-  // Mindest-Habits: ein Schalter je Habit
-  const mindestListe = document.getElementById("einstellungen-mindest");
-  mindestListe.innerHTML = "";
-  for (const habit of ladeHabits()) {
-    mindestListe.append(schalterZeile(habit.name, e.mindest.includes(habit.id), false, function (an) {
-      const einst = ladeEinstellungen();
-      einst.mindest = einst.mindest.filter(function (id) { return id !== habit.id; });
-      if (an) einst.mindest.push(habit.id);
-      speichern("einstellungen", einst);
-    }));
-  }
-
   document.getElementById("einstellungen-gym-ziel").value = e.gymProWoche;
   document.getElementById("einstellungen-gym-saetze").value = e.gymSaetze;
   document.getElementById("einstellungen-gym-pause").value = e.gymPause;
@@ -3534,7 +3522,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v47";
+const APP_VERSION = "v48";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
