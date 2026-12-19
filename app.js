@@ -172,6 +172,19 @@ if (!laden("habits-morgen-ergaenzt", false)) {
   speichern("habits-morgen-ergaenzt", true);
 }
 
+// Namen, die zu einem bestehenden Habit gehören (damit z. B. „Dehnen“ kein zweites Habit anlegt)
+const HABIT_FESTE_IDS = {
+  "laufen": "laufen", "dehnen": "dehnen", "dehnen/haltung": "dehnen", "mobility": "dehnen",
+  "krafttraining": "krafttraining", "kraft": "krafttraining", "gym": "krafttraining",
+  "schwimmen": "schwimmen", "affirmationen": "affirmationen"
+};
+
+function habitIdFuerName(name, habits) {
+  const fest = HABIT_FESTE_IDS[name.trim().toLowerCase()];
+  if (fest && !habits.some(function (h) { return h.id === fest; })) return fest;
+  return "p" + Date.now(); // Date.now() = eindeutige Zahl
+}
+
 function ladeHabits() {
   return laden("checkliste-punkte", HABIT_VORLAGE);
 }
@@ -2016,6 +2029,7 @@ function ladeEinstellungen() {
     gymPause: typeof e.gymPause === "number" ? e.gymPause : 90,  // Sekunden, 0 = aus
     // Sportziele pro Woche (Kraft ist oben gymProWoche), 0 = Ziel ausgeblendet
     sportziele: Object.assign({ laufen: 2, dehnen: 2 }, e.sportziele),
+    sportarten: Array.isArray(e.sportarten) ? e.sportarten : [],   // selbst hinzugefügte Sportarten
     // ids der Habits, die den Habits-Kasten erledigt machen
     mindest: Array.isArray(e.mindest) ? e.mindest : MINDEST_STANDARD.slice()
   };
@@ -2110,9 +2124,7 @@ function zeigeEinstellungen() {
   }
 
   document.getElementById("einstellungen-wecker").value = laden("wecker", "08:00");
-  document.getElementById("einstellungen-sport-laufen").value = e.sportziele.laufen;
-  document.getElementById("einstellungen-sport-kraft").value = e.gymProWoche;
-  document.getElementById("einstellungen-sport-dehnen").value = e.sportziele.dehnen;
+  zeigeSportzieleFelder();
 
   // Mindest-Habits: ein Schalter je Habit
   const mindestListe = document.getElementById("einstellungen-mindest");
@@ -2163,7 +2175,7 @@ document.getElementById("einstellungen-gym-ziel").addEventListener("change", fun
   const e = ladeEinstellungen();
   e.gymProWoche = ziel;
   speichern("einstellungen", e);
-  document.getElementById("einstellungen-sport-kraft").value = ziel; // dieselbe Zahl unter „Startseite“
+  zeigeSportzieleFelder(); // dieselbe Zahl unter „Startseite“
   zeigeGymFortschritt();
   zeigeHeute();
 });
@@ -2174,24 +2186,118 @@ document.getElementById("einstellungen-wecker").addEventListener("change", funct
   zeigeHeute();
 });
 
-for (const sport of ["laufen", "dehnen"]) {
-  document.getElementById("einstellungen-sport-" + sport).addEventListener("change", function () {
-    const zahl = Math.min(7, Math.max(0, Math.round(Number(this.value) || 0)));
-    this.value = zahl;
-    const e = ladeEinstellungen();
-    e.sportziele[sport] = zahl;
-    speichern("einstellungen", e);
+// Die Zeilen unter „Sportziele pro Woche“: eine je Sportart, Gym ist das Gym-Ziel
+function zeigeSportzieleFelder() {
+  const e = ladeEinstellungen();
+  const behaelter = document.getElementById("einstellungen-sportziele");
+  behaelter.innerHTML = "";
+  const eigene = e.sportarten.map(function (s) { return s.id; });
+
+  for (const ziel of sportZielZeilen()) {
+    const zeile = document.createElement("label");
+    zeile.className = "einstellung-zeile";
+    const name = document.createElement("span");
+    name.textContent = ziel.name;
+    const feld = document.createElement("input");
+    feld.type = "number";
+    feld.min = ziel.id === "krafttraining" ? 1 : 0;
+    feld.max = 7;
+    feld.inputMode = "numeric";
+    feld.placeholder = ziel.id === "krafttraining" ? "3" : "0";
+    feld.value = ziel.id === "krafttraining" ? e.gymProWoche : (e.sportziele[ziel.id] === undefined ? "" : e.sportziele[ziel.id]);
+    feld.addEventListener("change", function () {
+      if (ziel.id === "krafttraining") {
+        // Gym = dasselbe Ziel wie in den Gym-Einstellungen: dorthin weiterreichen, das speichert dann
+        const gymFeld = document.getElementById("einstellungen-gym-ziel");
+        gymFeld.value = feld.value;
+        gymFeld.dispatchEvent(new Event("change"));
+        return;
+      }
+      speichereSportziel(ziel, feld.value);
+    });
+    zeile.append(name, feld);
+
+    if (eigene.includes(ziel.id)) {   // selbst hinzugefügte Sportarten lassen sich wieder entfernen
+      const weg = document.createElement("button");
+      weg.type = "button";
+      weg.title = "Sportart entfernen";
+      weg.append(symbol("kreuz"));
+      weg.addEventListener("click", function (ereignis) {
+        ereignis.preventDefault();
+        entferneSportart(ziel);
+      });
+      zeile.append(weg);
+    }
+    behaelter.append(zeile);
+  }
+}
+
+// Gym steht direkt nach Laufen, danach die übrigen festen und die eigenen Sportarten
+function sportZielZeilen() {
+  const zeilen = alleSportarten().slice();
+  zeilen.splice(1, 0, { id: "krafttraining", name: "Gym" });
+  return zeilen;
+}
+
+// Ziel einer Sportart speichern. Leer: bei Laufen und Mobility „aus“ (0, kein Rücksprung auf den
+// Standard), bei allen anderen „kein Ziel“. Bei einem Ziel über 0 gibt es das Habit dazu (wird bei Bedarf angelegt).
+function speichereSportziel(sportart, text) {
+  const e = ladeEinstellungen();
+  const hatStandard = sportart.id === "laufen" || sportart.id === "dehnen";
+  if (String(text).trim() === "") {
+    if (hatStandard) e.sportziele[sportart.id] = 0;
+    else delete e.sportziele[sportart.id];
+  } else {
+    e.sportziele[sportart.id] = Math.min(7, Math.max(0, Math.round(Number(text)) || 0));
+  }
+  speichern("einstellungen", e);
+  if (!hatStandard && e.sportziele[sportart.id] > 0) sorgeFuerSportHabit(sportart.id, sportart.name);
+  zeigeSportzieleFelder();
+  zeigeHeute();
+}
+
+// Eigene Sportart hinzufügen: Name eintippen; das Habit dazu gibt es schon oder wird beim ersten Ziel angelegt
+document.getElementById("sportart-neu").addEventListener("submit", function (ereignis) {
+  ereignis.preventDefault();
+  const eingabe = document.getElementById("sportart-neu-name");
+  const name = eingabe.value.trim();
+  if (!name) return;
+  const habits = ladeHabits();
+  const gleich = function (n) { return n.trim().toLowerCase() === name.toLowerCase(); };
+  const vorhanden = habits.find(function (h) { return gleich(h.name); });
+  const id = vorhanden ? vorhanden.id : habitIdFuerName(name, habits);
+  // Doppelt ist es auch, wenn der Name zu einer vorhandenen Sportart gehört (z. B. „Dehnen“ = Mobility)
+  const festeId = HABIT_FESTE_IDS[name.toLowerCase()];
+  const dopplung = alleSportarten().some(function (s) { return gleich(s.name) || s.id === id || s.id === festeId; }) ||
+    gleich("Gym") || id === "krafttraining" || festeId === "krafttraining";
+  if (dopplung) {
+    zeigeLeiste("„" + name + "“ gibt es schon", null, 2500);
+    return;
+  }
+  const e = ladeEinstellungen();
+  e.sportarten = e.sportarten.concat([{ id: id, name: name }]);
+  speichern("einstellungen", e);
+  eingabe.value = "";
+  zeigeSportzieleFelder();
+});
+
+function entferneSportart(sportart) {
+  const e = ladeEinstellungen();
+  const vorher = { sportarten: e.sportarten, ziel: e.sportziele[sportart.id] };
+  e.sportarten = e.sportarten.filter(function (s) { return s.id !== sportart.id; });
+  delete e.sportziele[sportart.id];
+  speichern("einstellungen", e);
+  zeigeSportzieleFelder();
+  zeigeHeute();
+  zeigeRueckgaengig("„" + sportart.name + "“ entfernt", function () {
+    const neu = ladeEinstellungen();
+    neu.sportarten = vorher.sportarten;
+    if (vorher.ziel !== undefined) neu.sportziele[sportart.id] = vorher.ziel;
+    speichern("einstellungen", neu);
+    zeigeSportzieleFelder();
     zeigeHeute();
   });
 }
-
-// Kraft = Gym-Ziel: einfach an das Gym-Feld weiterreichen, das speichert dann
-document.getElementById("einstellungen-sport-kraft").addEventListener("change", function () {
-  const gymFeld = document.getElementById("einstellungen-gym-ziel");
-  gymFeld.value = this.value;
-  gymFeld.dispatchEvent(new Event("change"));
-  this.value = gymFeld.value;
-});
 
 document.getElementById("einstellungen-gym-saetze").addEventListener("change", function () {
   const saetze = Math.min(6, Math.max(1, Math.round(Number(this.value) || 2)));
@@ -2429,15 +2535,38 @@ function zaehleHabit(id, von, bis) {
 
 
 // --- Wochenziele Sport ---
-// Mobility = Habit „Dehnen/Haltung“. Gezählt werden nur volle Häkchen (✓), nicht ½.
-// Wie oft pro Woche, steht in den Einstellungen. Kraft ist dieselbe Zahl wie das Gym-Ziel.
+// Jede Sportart zählt über ein Habit mit derselben id (Mobility = Habit „Dehnen/Haltung“).
+// Gezählt werden nur volle Häkchen (✓), nicht ½. Wie oft pro Woche, steht in den Einstellungen.
+// Gym ist dieselbe Zahl wie das Gym-Ziel. Eigene Sportarten stehen in einstellungen.sportarten,
+// z. B. [{ id: "p123", name: "Yoga" }].
+const SPORTARTEN = [
+  { id: "laufen", name: "Laufen" },
+  { id: "schwimmen", name: "Schwimmen" },
+  { id: "radfahren", name: "Radfahren" },
+  { id: "dehnen", name: "Mobility" }
+];
+
+// Alle Sportarten, die es gerade gibt: die festen plus die selbst hinzugefügten
+function alleSportarten() {
+  return SPORTARTEN.concat(ladeEinstellungen().sportarten);
+}
+
 function sportZiele() {
   const e = ladeEinstellungen();
-  return [
-    { id: "laufen", name: "Laufen", soll: e.sportziele.laufen },
-    { id: "krafttraining", name: "Gym", soll: e.gymProWoche },
-    { id: "dehnen", name: "Mobility", soll: e.sportziele.dehnen }
-  ].filter(function (ziel) { return ziel.soll > 0; });
+  const ziele = alleSportarten().map(function (s) {
+    return { id: s.id, name: s.name, soll: e.sportziele[s.id] };
+  });
+  ziele.splice(1, 0, { id: "krafttraining", name: "Gym", soll: e.gymProWoche });
+  return ziele.filter(function (ziel) { return ziel.soll > 0; });
+}
+
+// Eine Sportart zählt über ein Habit. Gibt es noch keins, legen wir es an (nur beim Setzen eines Ziels).
+function sorgeFuerSportHabit(id, name) {
+  const habits = ladeHabits();
+  if (habits.some(function (h) { return h.id === id; })) return;
+  habits.push({ id: id, name: name });
+  speichern("checkliste-punkte", habits);
+  zeigeHabits();
 }
 
 // Stand der Sportziele in einer Woche bis zu einem Tag, z. B. [{ id, name, soll, ist }]
@@ -3389,7 +3518,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v44";
+const APP_VERSION = "v45";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

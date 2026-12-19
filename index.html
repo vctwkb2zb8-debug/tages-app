@@ -306,19 +306,13 @@
       <p class="hinweis">Daraus kommt die Licht-aus-Zeit. Die Abend-Mail kann sie für morgen überschreiben.</p>
 
       <h3>Sportziele pro Woche</h3>
-      <label class="einstellung-zeile">
-        <span>Laufen</span>
-        <input id="einstellungen-sport-laufen" type="number" min="0" max="7" inputmode="numeric">
-      </label>
-      <label class="einstellung-zeile">
-        <span>Gym</span>
-        <input id="einstellungen-sport-kraft" type="number" min="1" max="7" inputmode="numeric">
-      </label>
-      <label class="einstellung-zeile">
-        <span>Mobility</span>
-        <input id="einstellungen-sport-dehnen" type="number" min="0" max="7" inputmode="numeric">
-      </label>
-      <p class="hinweis">Gym ist dasselbe Ziel wie „Trainings pro Woche“ in den Gym-Einstellungen. 0 blendet ein Ziel aus.</p>
+      <!-- Die Zeilen baut app.js (zeigeSportzieleFelder) -->
+      <div id="einstellungen-sportziele"></div>
+      <form id="sportart-neu" class="neu-form">
+        <input id="sportart-neu-name" placeholder="Sportart hinzufügen, z. B. Yoga" required>
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <p class="hinweis">Gym ist dasselbe Ziel wie „Trainings pro Woche“ in den Gym-Einstellungen (leer = 3). Bei den anderen heißt leer oder 0: kein Ziel.</p>
 
       <h3>Mindest-Habits</h3>
       <p class="hinweis">Deine Mindestanforderungen für einen erfolgreichen Tag. Sind sie erfüllt, ist der Tag ein Erfolg. Wähle sie aus; sie bekommen im Habits-Reiter ein Herz.</p>

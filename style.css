@@ -871,13 +871,15 @@ button.heute-zeile:active {
 }
 
 /* Formular zum Hinzufügen */
-#habit-neu {
+#habit-neu,
+.neu-form {
   display: flex;
   gap: 8px;
   margin-bottom: 16px;
 }
 
-#habit-neu input {
+#habit-neu input,
+.neu-form input {
   flex: 1;
   min-width: 0;
 }
