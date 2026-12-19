@@ -2418,7 +2418,7 @@ function sportZiele() {
   const e = ladeEinstellungen();
   return [
     { id: "laufen", name: "Laufen", soll: e.sportziele.laufen },
-    { id: "krafttraining", name: "Kraft", soll: e.gymProWoche },
+    { id: "krafttraining", name: "Gym", soll: e.gymProWoche },
     { id: "dehnen", name: "Mobility", soll: e.sportziele.dehnen }
   ].filter(function (ziel) { return ziel.soll > 0; });
 }
@@ -3373,7 +3373,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v41";
+const APP_VERSION = "v42";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
