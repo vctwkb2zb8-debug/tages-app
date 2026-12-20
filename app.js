@@ -3583,7 +3583,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v54";
+const APP_VERSION = "v55";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3613,7 +3613,7 @@ const aktualisierenBalken = fortschrittsKnopf(document.getElementById("app-aktua
 document.getElementById("app-aktualisieren").addEventListener("click", function () {
   if (aktualisierenBalken.laeuft) return; // Doppelklicks gesperrt
   const meldung = document.getElementById("app-aktualisieren-meldung");
-  const dateien = ["index.html", "style.css", "bewegung.js", "klimmzug.js", "symbole.js", "body.js", "todos.js", "app.js", "service-worker.js", "manifest.json"];
+  const dateien = ["index.html", "style.css", "splash.js", "bewegung.js", "klimmzug.js", "symbole.js", "body.js", "todos.js", "app.js", "service-worker.js", "manifest.json"];
   const schritte = dateien.length + 2; // + Service Worker abmelden + Lager leeren
   let erledigt = 0;
   let abgebrochen = false; // Nachzügler eines gescheiterten Versuchs dürfen nichts mehr anzeigen
@@ -3741,6 +3741,9 @@ for (const knopf of knoepfe) {
 wendeReiterAn();
 waehleTag(heute());
 zeigeBereich(holeEntwurfZurueck() || "heute"); // nach „App aktualisieren“ dort weitermachen
+
+// Die App ist bereit: die Startanimation (splash.js) darf ausblenden
+if (typeof beendeSplash === "function") beendeSplash();
 
 
 // ===== Offline =====
