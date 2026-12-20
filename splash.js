@@ -23,7 +23,9 @@
   const AUSBLENDEN_TIPP = 120;
 
   // Breite jedes Buchstabens bis zum nächsten (a, i, l, y), passend zu den Pfaden im HTML
-  const BREITEN = [52, 14.5, 14.5, 47];
+  // Die Buchstaben nach dem „d“ sind ein klein wenig kleiner als das „d“ (BUCHSTABEN_MASS), die Breiten schrumpfen mit
+  const BUCHSTABEN_MASS = 0.94;
+  const BREITEN = [52, 14.5, 14.5, 47].map(function (w) { return w * BUCHSTABEN_MASS; });
 
   const zeichen = overlay.querySelector("#splash-zeichen");
   const strich = overlay.querySelector("#splash-strich");
@@ -72,11 +74,22 @@
   const gesamtBreite = BREITEN.reduce(function (s, w) { return s + w; }, 0);
   const BASIS = 80;   // hier beginnt der erste Buchstabe neben dem „d“
 
+  // Schreibt ein Attribut nur, wenn sich der Wert wirklich geändert hat: jedes Schreiben lässt den
+  // Browser die Grafik neu berechnen, und auf dem Handy summiert sich das.
+  let letztesM = -1;
+  function setze(element, name, wert) {
+    const gemerkt = element.splashWerte || (element.splashWerte = {});
+    if (gemerkt[name] === wert) return;
+    gemerkt[name] = wert;
+    element.setAttribute(name, wert);
+  }
+
   // Zeichnet das Bild zur Zeit ms
   function zeichne(ms) {
     const m = glatt(phase(ms, 90, 400)) * (1 - sanft(phase(ms, 1280, 1640)));   // 0 = Kreis, 1 = „d“
-    // Jeder Buchstabe blendet ein und gleitet dabei ein kleines Stück vom „d“ weg an seinen Platz (kein Stauchen)
-    const wachs = buchstaben.map(function (_, i) { return raus(phase(ms, 320 + 110 * i, 580 + 110 * i)); });
+    // Jeder Buchstabe blendet ein und gleitet dabei ein kleines Stück vom „d“ weg an seinen Platz (kein Stauchen).
+    // Sanfter Start UND sanftes Ende (glatt): mit schnellem Start gäbe es bei jedem der vier Buchstaben einen kleinen Ruck.
+    const wachs = buchstaben.map(function (_, i) { return glatt(phase(ms, 320 + 100 * i, 660 + 100 * i)); });
     const sichtbar = BREITEN.reduce(function (s, w, i) { return s + w * wachs[i]; }, 0);
     const ganzVersatz = 150 - (35 + BASIS + gesamtBreite) / 2;
     const kreisVersatz = 150 - (18.75 + 105) / 2;
@@ -89,27 +102,31 @@
     for (let i = 0; i < buchstaben.length; i++) {
       const b = buchstaben[i], p = wachs[i], w = BREITEN[i];
       if (ms < zurueckAb) {
-        b.setAttribute("opacity", p);
-        b.setAttribute("transform", "translate(" + (ort - 14 * (1 - p)) + " 94)");
+        setze(b, "opacity", p);
+        setze(b, "transform", "translate(" + (ort - 14 * (1 - p)) + " 94) scale(" + BUCHSTABEN_MASS + ")");
       } else {
         // Zurückziehen: von hinten nach vorn, jeder gleitet zur Mitte und verblasst
         const zurueck = sanft(phase(ms, zurueckAb + 35 * (3 - i), zurueckAb + 35 * (3 - i) + 300));
         const x = mische(ort + ganzVersatz, 150 - w / 2, zurueck * 0.65);
-        b.setAttribute("opacity", 1 - zurueck);
-        b.setAttribute("transform", "translate(" + (x - versatz) + " 94)");
+        setze(b, "opacity", 1 - zurueck);
+        setze(b, "transform", "translate(" + (x - versatz) + " 94) scale(" + BUCHSTABEN_MASS + ")");
       }
       ort += w;
     }
 
-    zeichen.setAttribute("transform", "translate(" + versatz + " " + mische(5, -9, m) + ")");
-    strich.setAttribute("d", pfad(m));
-    strich.setAttribute("stroke-width", mische(10.5, 5.6, m));
-    auge.setAttribute("cx", mische(94, 76, m));
-    auge.setAttribute("cy", mische(24, 45, m));
-    auge.setAttribute("opacity", 1 - glatt(phase(m, 0.12, 0.75)));
+    setze(zeichen, "transform", "translate(" + versatz + " " + mische(5, -9, m) + ")");
+    // Kreis/„d“ und Auge ändern sich nur, wenn sich m ändert (nicht, solange die Buchstaben erscheinen)
+    if (m !== letztesM) {
+      letztesM = m;
+      setze(strich, "d", pfad(m));
+      setze(strich, "stroke-width", mische(10.5, 5.6, m));
+      setze(auge, "cx", mische(94, 76, m));
+      setze(auge, "cy", mische(24, 45, m));
+      setze(auge, "opacity", 1 - glatt(phase(m, 0.12, 0.75)));
+    }
     const blinzeln = glatt(phase(ms, 1630, 1695)) * (1 - glatt(phase(ms, 1705, 1795)));
-    auge.setAttribute("rx", mische(11, 12.2, blinzeln) * (1 - 0.55 * m));
-    auge.setAttribute("ry", mische(11, 0.85, blinzeln) * (1 - 0.55 * m));
+    setze(auge, "rx", mische(11, 12.2, blinzeln) * (1 - 0.55 * m));
+    setze(auge, "ry", mische(11, 0.85, blinzeln) * (1 - 0.55 * m));
 
     // Kreis und Punkt drehen als Einheit; die Schweife gibt es nur bei Bewegung
     const ladeZeit = Math.max(0, ms - LADE_START);
@@ -117,13 +134,13 @@
     const lauf = phase(innerhalb, 0, DREHUNG);
     const winkel = ms < LADE_START ? 0 : 360 * glatt(lauf);
     const tempo = ms < LADE_START ? 0 : 4 * lauf * (1 - lauf);
-    rotor.setAttribute("transform", "rotate(" + winkel + " 60 60)");
+    setze(rotor, "transform", "rotate(" + winkel + " 60 60)");
     const einzug = 1 - 0.18 * tempo;   // der Punkt gleitet beim Drehen etwas nach innen
     if (ms >= LADE_START) {
-      auge.setAttribute("cx", 60 + 34 * einzug);
-      auge.setAttribute("cy", 60 - 36 * einzug);
+      setze(auge, "cx", 60 + 34 * einzug);
+      setze(auge, "cy", 60 - 36 * einzug);
     }
-    schweife.setAttribute("opacity", tempo);
+    setze(schweife, "opacity", tempo);
     if (tempo > 0) {
       schweif(bogenSchweif, bogenVerlauf, 36, 0, 42 * tempo, 4.7);
       schweif(augenSchweif, augenVerlauf, Math.hypot(34, 36) * einzug, Math.atan2(-36, 34) * 180 / Math.PI, 40 * tempo, 8.0);
@@ -142,6 +159,8 @@
     const dieserLauf = ++durchlauf;
     cancelAnimationFrame(bild);
     overlay.style.display = ""; overlay.style.opacity = "1";
+    letztesM = -1;
+    for (const el of overlay.querySelectorAll("*")) el.splashWerte = null;
     zeichne(0);
     // Absichtlich auch bei „Bewegung reduzieren“ (Lars' iPhone hat das an und wollte die Animation sehen):
     // sie ist kurz und ohne große Wege. Wer sie dort ruhig will: hier prefers-reduced-motion abfragen.

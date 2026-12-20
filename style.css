@@ -2708,6 +2708,7 @@ html::-webkit-scrollbar,
   background: var(--hintergrund);
   color: var(--text);            /* das Logo (currentColor) folgt dem hellen/dunklen Modus */
   touch-action: none;
+  contain: layout paint style;   /* die Animation darf den Rest der Seite nicht mit neu berechnen lassen */
 }
 
 #splash svg {
