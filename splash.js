@@ -137,7 +137,8 @@
     cancelAnimationFrame(bild);
     overlay.style.display = ""; overlay.style.opacity = "1";
     zeichne(0);
-    const reduziert = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Absichtlich auch bei „Bewegung reduzieren“ (Lars' iPhone hat das an und wollte die Animation sehen):
+    // sie ist kurz und ohne große Wege. Wer sie dort ruhig will: hier prefers-reduced-motion abfragen.
     let start = null, ausblendenAb = null;   // start = erstes Bild, nicht der Skriptstart: das App-Laden blockiert ja kurz
 
     function schritt(jetzt) {
@@ -148,8 +149,6 @@
       if (ausblendenAb === null) {
         if (ueberspringen) {
           ausblendenAb = t;
-        } else if (reduziert) {
-          if (fertig && t >= 600) ausblendenAb = t;   // ruhig: das Zeichen steht, dann blendet es aus
         } else {
           zeichne(a);
           if (fertig) {
