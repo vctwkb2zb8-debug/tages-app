@@ -12,9 +12,11 @@
   if (!overlay) return;
 
   const MERKER = "splash-gezeigt";   // in sessionStorage: beim echten App-Start leer, beim Neuladen noch da
-  const TEMPO = 1.15;                // 1,15-fach schneller als der Entwurf → Ende bei rund 1,45 s
-  const BLINZELN_ENDE = 1485;        // ab hier steht das Zeichen wieder in Ausgangsform (Zeitangaben im Entwurfstempo, ms)
-  const LADE_START = 1590;           // erst jetzt beginnt (falls nötig) die Drehung als Ladeanzeige
+  const TEMPO = 1;                   // Wiedergabetempo: 1 = wie geplant (Zahlen unten in ms)
+  // Zeitplan (ms): Kreis → „d“ 90–400 · Buchstaben wachsen nacheinander 320–910 · „daily“ steht ~0,3 s ·
+  // Zurückziehen und Zentrieren 1230–1640 · Blinzeln 1630–1795 · danach ausblenden (~0,15 s) ≈ 1,9 s
+  const BLINZELN_ENDE = 1795;        // ab hier steht das Zeichen wieder in Ausgangsform
+  const LADE_START = 1900;           // erst jetzt beginnt (falls nötig) die Drehung als Ladeanzeige
   const DREHUNG = 720;               // eine Umdrehung
   const ZYKLUS = DREHUNG + 230;      // Umdrehung + kurze Pause im Stand
   const AUSBLENDEN = 150;            // ms in echter Zeit
@@ -40,6 +42,8 @@
 
   const klemme = function (x) { return Math.max(0, Math.min(1, x)); };
   const glatt = function (x) { x = klemme(x); return x * x * (3 - 2 * x); };
+  const raus = function (x) { x = klemme(x); return 1 - Math.pow(1 - x, 3); };   // schnell los, sanft am Ziel (Einblenden)
+  const sanft = function (x) { x = klemme(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };   // sanft los, sanft am Ziel
   const mische = function (a, b, t) { return a + (b - a) * t; };
   const phase = function (t, a, b) { return klemme((t - a) / (b - a)); };
 
@@ -68,40 +72,42 @@
   const gesamtBreite = BREITEN.reduce(function (s, w) { return s + w; }, 0);
   const BASIS = 80;   // hier beginnt der erste Buchstabe neben dem „d“
 
-  // Zeichnet das Bild zur Zeit ms (Entwurfstempo)
+  // Zeichnet das Bild zur Zeit ms
   function zeichne(ms) {
-    const m = glatt(phase(ms, 90, 365)) * (1 - glatt(phase(ms, 1060, 1260)));   // 0 = Kreis, 1 = „d“
-    const wachs = buchstaben.map(function (_, i) { return glatt(phase(ms, 255 + 88 * i, 435 + 88 * i)); });
+    const m = glatt(phase(ms, 90, 400)) * (1 - sanft(phase(ms, 1280, 1640)));   // 0 = Kreis, 1 = „d“
+    // Jeder Buchstabe blendet ein und gleitet dabei ein kleines Stück vom „d“ weg an seinen Platz (kein Stauchen)
+    const wachs = buchstaben.map(function (_, i) { return raus(phase(ms, 320 + 110 * i, 580 + 110 * i)); });
     const sichtbar = BREITEN.reduce(function (s, w, i) { return s + w * wachs[i]; }, 0);
     const ganzVersatz = 150 - (35 + BASIS + gesamtBreite) / 2;
     const kreisVersatz = 150 - (18.75 + 105) / 2;
     const aufbauVersatz = 150 - (mische(18.75, 35, m) + mische(105, BASIS, m) + sichtbar) / 2;
-    const einrasten = glatt(phase(ms, 1010, 1255));
-    const versatz = ms < 980 ? aufbauVersatz : mische(ganzVersatz, kreisVersatz, einrasten);
+    const einrasten = sanft(phase(ms, 1230, 1640));
+    const zurueckAb = 1230;
+    const versatz = ms < zurueckAb ? aufbauVersatz : mische(ganzVersatz, kreisVersatz, einrasten);
 
-    let zeiger = BASIS;
+    let ort = BASIS;   // fester Platz jedes Buchstabens
     for (let i = 0; i < buchstaben.length; i++) {
       const b = buchstaben[i], p = wachs[i], w = BREITEN[i];
-      if (ms < 980) {
+      if (ms < zurueckAb) {
         b.setAttribute("opacity", p);
-        b.setAttribute("transform", "translate(" + zeiger + " 94) scale(" + Math.max(0.02, p) + " 1)");
+        b.setAttribute("transform", "translate(" + (ort - 14 * (1 - p)) + " 94)");
       } else {
-        const zurueck = glatt(phase(ms, 980 + 13 * (3 - i), 1110 + 13 * (3 - i)));
-        const x = mische(zeiger + ganzVersatz, 150 - w / 2, zurueck * 0.65);
+        // Zurückziehen: von hinten nach vorn, jeder gleitet zur Mitte und verblasst
+        const zurueck = sanft(phase(ms, zurueckAb + 35 * (3 - i), zurueckAb + 35 * (3 - i) + 300));
+        const x = mische(ort + ganzVersatz, 150 - w / 2, zurueck * 0.65);
         b.setAttribute("opacity", 1 - zurueck);
         b.setAttribute("transform", "translate(" + (x - versatz) + " 94)");
       }
-      zeiger += w * p;
+      ort += w;
     }
 
-    const federn = ms >= 1080 && ms < 1300 ? Math.sin((ms - 1080) / 220 * Math.PI * 2) * Math.exp(-(ms - 1080) / 110) * 0.04 : 0;
-    zeichen.setAttribute("transform", "translate(150 65) scale(" + (1 + federn) + ") translate(-150 -65) translate(" + versatz + " " + mische(5, -9, m) + ")");
+    zeichen.setAttribute("transform", "translate(" + versatz + " " + mische(5, -9, m) + ")");
     strich.setAttribute("d", pfad(m));
     strich.setAttribute("stroke-width", mische(10.5, 5.6, m));
     auge.setAttribute("cx", mische(94, 76, m));
     auge.setAttribute("cy", mische(24, 45, m));
     auge.setAttribute("opacity", 1 - glatt(phase(m, 0.12, 0.75)));
-    const blinzeln = glatt(phase(ms, 1320, 1385)) * (1 - glatt(phase(ms, 1395, 1485)));
+    const blinzeln = glatt(phase(ms, 1630, 1695)) * (1 - glatt(phase(ms, 1705, 1795)));
     auge.setAttribute("rx", mische(11, 12.2, blinzeln) * (1 - 0.55 * m));
     auge.setAttribute("ry", mische(11, 0.85, blinzeln) * (1 - 0.55 * m));
 
