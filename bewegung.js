@@ -157,7 +157,7 @@ let pillenZeit = 0;
 let pillenLeiste = 0; // Breite der Leiste beim letzten Stellen
 
 function pillenForm(links, rechts) {
-  return "inset(0px " + rechts + "px 0px " + links + "px round 14px)";
+  return "inset(0px " + rechts + "px 0px " + links + "px round 25px)";
 }
 
 // Rechnet eine Kante um dt Sekunden weiter (x = Ort, v = Geschwindigkeit)
@@ -540,8 +540,8 @@ function oeffneMenue(knopf, optionen) {
 // Der Ursprung der Vergrößerung liegt immer in der Mitte des Knopfs, egal wohin das Menü aufgeht.
 function platziereMenue(knopf, menue) {
   const r = knopf.getBoundingClientRect();
-  const leiste = document.querySelector("nav").offsetHeight;
-  const platzUnten = window.innerHeight - leiste - r.bottom - 12;
+  const leisteOben = document.querySelector("nav").getBoundingClientRect().top;   // die Leiste schwebt: ihre Oberkante zählt
+  const platzUnten = leisteOben - r.bottom - 12;
   const platzOben = r.top - 12;
   menue.style.maxHeight = ""; // erst in voller Höhe messen
   const unten = menue.offsetHeight <= platzUnten || platzUnten >= platzOben;

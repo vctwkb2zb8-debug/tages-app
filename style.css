@@ -28,7 +28,16 @@
   --haken-text: var(--hintergrund);
   --warnung: #e08a7a;
   --rand-stark: #3d3d3d;      /* Rand von Knöpfen */
-  --leiste: rgba(14, 14, 14, 0.94);   /* untere Leiste und Pausen-Timer */
+  --leiste: rgba(14, 14, 14, 0.94);   /* Pausen-Timer und fester Ersatz fürs Glas */
+  /* Untere Leiste als schwebende Glas-Kapsel */
+  --glas: rgba(34, 34, 34, 0.46);
+  --glas-kante: rgba(255, 255, 255, 0.16);
+  --glas-licht: rgba(255, 255, 255, 0.22);        /* helle Linie am oberen Rand */
+  --glas-schatten: 0 10px 32px rgba(0, 0, 0, 0.45);
+  --glas-pille: rgba(255, 255, 255, 0.16);        /* Markierung hinter dem aktiven Reiter */
+  --nav-hoehe: 58px;
+  --nav-unten: max(12px, calc(env(safe-area-inset-bottom) - 6px));   /* Abstand der Kapsel zum unteren Rand */
+  --nav-oben: calc(var(--nav-unten) + var(--nav-hoehe));            /* so hoch reicht die Kapsel; alles darüber misst davon */
   --radius: 12px;
   --klimmzug-seite: #000000;  /* Ende der Satzpause: schwarze Seite, weiße Männchen */
   --klimmzug-strich: #ffffff;
@@ -52,6 +61,11 @@
     --warnung: #c4472f;
     --rand-stark: #c9c9c6;
     --leiste: rgba(255, 255, 255, 0.94);
+    --glas: rgba(255, 255, 255, 0.55);
+    --glas-kante: rgba(255, 255, 255, 0.75);
+    --glas-licht: rgba(255, 255, 255, 0.95);
+    --glas-schatten: 0 10px 30px rgba(0, 0, 0, 0.14);
+    --glas-pille: rgba(0, 0, 0, 0.07);
     color-scheme: light;
   }
 }
@@ -75,7 +89,7 @@ body {
   margin: 0 auto;
   max-width: 560px;              /* auf großen Bildschirmen nicht zu breit */
   /* Oben/unten Platz für Statusleiste, Kamera-Aussparung und die untere Leiste */
-  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 100px);
+  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(var(--nav-oben) + 40px);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -297,20 +311,36 @@ details[open] > summary::after {
 }
 
 
-/* ===== Untere Leiste ===== */
+/* ===== Untere Leiste: schwebende Glas-Kapsel (wie iOS 26, WhatsApp, Instagram) ===== */
 nav {
   position: fixed;
   z-index: 6;                    /* über den ausgerollten Einstellungen */
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: var(--nav-unten);
+  left: 16px;
+  right: 16px;
+  max-width: 420px;
+  box-sizing: border-box;
+  height: var(--nav-hoehe);
+  margin: 0 auto;                /* mittig, auf großen Bildschirmen nicht zu breit */
+  padding: 0 6px;
   display: flex;
   justify-content: center;
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--leiste);
-  backdrop-filter: blur(16px);   /* Inhalt darunter verschwimmt leicht */
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--rand);
+  border-radius: 999px;          /* ganz rund an den Enden: eine Kapsel */
+  background: var(--glas);
+  /* Inhalt darunter verschwimmt und wird satter: das macht das „Glas“ */
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glas-kante);
+  box-shadow: var(--glas-schatten), inset 0 1px 0 var(--glas-licht);
+}
+
+/* „Transparenz reduzieren“ (wo der Browser es meldet): wieder deckend, ohne Unschärfe */
+@media (prefers-reduced-transparency: reduce) {
+  nav {
+    background: var(--leiste);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 nav button {
@@ -319,13 +349,14 @@ nav button {
   display: flex;
   flex-direction: column;        /* Symbol oben, Wort darunter */
   align-items: center;
-  gap: 4px;
-  padding: 10px 2px 8px;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
   font-size: 11px;
   letter-spacing: 0.02em;
   border-radius: 0;
   background: none;
-  color: var(--text-blass);
+  color: var(--text-leise);      /* auf Glas muss das Inaktive gut lesbar bleiben */
 }
 
 /* Die Symbole: nur Linien, Farbe = Textfarbe des Knopfs */
@@ -479,7 +510,7 @@ section > h2,
   overscroll-behavior: contain;  /* dahinter scrollt nichts mit */
   box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 20px) max(20px, calc((100% - 560px) / 2))
-    calc(env(safe-area-inset-bottom) + 100px);
+    calc(var(--nav-oben) + 40px);
   background: inherit;           /* deckt die Seite darunter ab */
   transform: translateX(100%);
   visibility: hidden;            /* erst nach dem Wegfahren unsichtbar */
@@ -1528,7 +1559,7 @@ button.heute-zeile:active {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom) + 62px);
+  bottom: calc(var(--nav-oben) + 8px);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -2210,7 +2241,7 @@ button:disabled:active,
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(env(safe-area-inset-bottom) + 70px);
+  bottom: calc(var(--nav-oben) + 8px);
   z-index: 8;
   max-width: 420px;
   min-height: 54px;
@@ -2246,7 +2277,7 @@ button:disabled:active,
 
 /* läuft gerade der Pausen-Timer, rückt die Leiste darüber */
 body:has(#pause:not(.versteckt)) .melde-leiste {
-  bottom: calc(env(safe-area-inset-bottom) + 136px);
+  bottom: calc(var(--nav-oben) + 86px);
 }
 
 /* 2. Markierung hinter dem aktiven Reiter */
@@ -2254,16 +2285,17 @@ body:has(#pause:not(.versteckt)) .melde-leiste {
   position: absolute;
   left: 0;
   right: 0;
-  top: 5px;
-  bottom: calc(env(safe-area-inset-bottom) + 4px);
-  background: var(--akzent);
+  top: 4px;
+  bottom: 4px;
+  background: var(--glas-pille);
+  box-shadow: inset 0 1px 0 var(--glas-licht);
   opacity: 0;
   clip-path: inset(0 100% 0 0 round 14px);
   pointer-events: none;
 }
 
 .nav-pille.da {
-  opacity: 0.16;
+  opacity: 1;
 }
 
 nav button {
@@ -2506,7 +2538,7 @@ html::-webkit-scrollbar,
 
 .scroll-spur,
 .scroll-perle {
-  bottom: calc(env(safe-area-inset-bottom) + 92px);
+  bottom: calc(var(--nav-oben) + 30px);
   pointer-events: none;
   opacity: 0;
   transform: translateX(8px);    /* kommt vom Rand herein und geht dorthin zurück */
