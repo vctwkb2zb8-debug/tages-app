@@ -2705,13 +2705,22 @@ html::-webkit-scrollbar,
   z-index: 1000;                 /* über allem, auch über Einstellungen und Meldungen */
   display: grid;
   place-items: center;
-  background: var(--hintergrund);
   color: var(--text);            /* das Logo (currentColor) folgt dem hellen/dunklen Modus */
   touch-action: none;
   contain: layout paint style;   /* die Animation darf den Rest der Seite nicht mit neu berechnen lassen */
 }
 
+/* Der Hintergrund ist eine eigene Ebene, damit er beim Aufstieg allein ausblenden kann (--splash-hg: 1 → 0) */
+#splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--hintergrund);
+  opacity: var(--splash-hg, 1);
+}
+
 #splash svg {
+  position: relative;            /* über dem Hintergrund */
   width: min(85%, 290px);
   height: auto;
   overflow: visible;
