@@ -835,7 +835,7 @@ button.heute-zeile:active {
   border-radius: 0;
 }
 
-/* Das Kästchen links: leer, Haken oder ½ */
+/* Das Feld links (heißt noch „Kästchen“, ist aber rund): leer, Haken oder ½ */
 .kaestchen {
   position: relative;
   transition: background var(--zeit-kurz) var(--kurve), border-color var(--zeit-kurz) var(--kurve), color var(--zeit-kurz) var(--kurve);
@@ -844,7 +844,7 @@ button.heute-zeile:active {
   height: 24px;
   box-sizing: border-box;
   border: 1.5px solid var(--text-blass);
-  border-radius: 7px;
+  border-radius: 50%;            /* rund wie der Status-Ring auf „Heute“ */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1195,6 +1195,7 @@ button.heute-zeile:active {
   width: 40px;
   height: 40px;
   padding: 0;
+  border-radius: 50%;            /* rund */
   display: flex;
   align-items: center;
   justify-content: center;
