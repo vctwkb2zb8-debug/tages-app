@@ -359,6 +359,17 @@ nav button {
   color: var(--text-leise);      /* auf Glas muss das Inaktive gut lesbar bleiben */
 }
 
+/* Sechs Reiter (To-dos an): etwas kleinere Schrift und weniger Rand, damit „Tagebuch“ ins Oval passt */
+nav:has(button[data-bereich="todos"]:not(.versteckt)) {
+  left: 10px;
+  right: 10px;
+}
+
+nav:has(button[data-bereich="todos"]:not(.versteckt)) button {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
 /* Die Symbole: nur Linien, Farbe = Textfarbe des Knopfs */
 nav svg {
   width: 23px;
