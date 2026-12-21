@@ -241,12 +241,16 @@ document.getElementById("todo-start-knopf").addEventListener("click", function (
 });
 
 document.getElementById("todo-bearbeiten-knopf").addEventListener("click", function () {
+  const knopf = this;
   const liste = document.getElementById("todo-liste");
-  liste.classList.toggle("bearbeiten-modus");
-  const offen = liste.classList.contains("bearbeiten-modus");
-  document.getElementById("todo-halten-hinweis").classList.toggle("versteckt", !offen);
-  this.textContent = offen ? "Fertig" : "Bearbeiten";
-  this.classList.toggle("offen", offen);   // Aussehen im CSS: gefüllt, solange man bearbeitet
+  const offen = !liste.classList.contains("bearbeiten-modus");
+  // Derselbe Wisch wie bei „Plan bearbeiten“ im Gym und „Habits bearbeiten“ (bewegung.js)
+  weicherWechsel(liste, knopf, function () {
+    liste.classList.toggle("bearbeiten-modus", offen);
+    document.getElementById("todo-halten-hinweis").classList.toggle("versteckt", !offen);
+    knopf.textContent = offen ? "Fertig" : "Bearbeiten";
+    knopf.classList.toggle("offen", offen);   // Aussehen im CSS: gefüllt, solange man bearbeitet
+  }, offen ? 1 : -1);
 });
 
 document.getElementById("todo-aufraeumen").addEventListener("click", raeumeErledigteAuf);

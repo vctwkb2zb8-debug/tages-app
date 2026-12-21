@@ -84,7 +84,7 @@ function halteZumBestaetigen(knopf, beschreibung, aktion) {
 
   const start = function () {
     if (uhr !== null) return; // läuft schon
-    flaeche = knopf.closest("li, .gym-edit-zeile") || knopf;
+    flaeche = knopf.closest("li, .gym-edit-zeile, .tagebuch-zeile") || knopf;
     flaeche.classList.add("halte-flaeche");
     flaeche.getBoundingClientRect(); // erst den leeren Zustand festhalten
     flaeche.classList.add("haelt");
@@ -777,7 +777,8 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
   const rahmen = inhalt.getBoundingClientRect();
   const weg = ruhig ? 24 : Math.max(40, Math.min(90, Math.round(rahmen.width * 0.2))); // so weit wandert es seitlich
   const bild = inhalt.cloneNode(true);
-  bild.removeAttribute("id");
+  // Die id bleibt am Abbild, damit auch Styles wie „#habit-liste …“ für das Abbild gelten. Doppelte ids sind
+  // hier harmlos: das Abbild kommt später im Dokument (vor der Leiste), getElementById findet das Original zuerst.
   bild.setAttribute("aria-hidden", "true");
   bild.inert = true;
   bild.classList.add("wechsel-bild");
@@ -837,5 +838,117 @@ function weicherWechsel(inhalt, anker, umbauen, richtung) {
     if (nummer === wechselNummer) huelle.classList.remove("wechselt");
   });
 }
+
+
+// --- 7. Was sich verschoben hat, gleitet an seinen neuen Platz (statt zu springen) ---
+// Vor dem Umbau merkeOrte(...), danach gleiteNach(...). Zeilen mit data-id werden auch nach einem
+// kompletten Neuaufbau der Liste wiedererkannt; alles andere am Element selbst.
+function ortSchluessel(element) {
+  return element.dataset && element.dataset.id && element.parentElement
+    ? element.parentElement.id + "|" + element.dataset.id : element;
+}
+
+function merkeOrte(elemente) {
+  const orte = new Map();
+  for (const element of elemente) {
+    if (element.offsetParent !== null) orte.set(ortSchluessel(element), element.getBoundingClientRect().top);
+  }
+  return orte;
+}
+
+function gleiteNach(orte) {
+  orte.forEach(function (alt, schluessel) {
+    let element = schluessel;
+    if (typeof schluessel === "string") {
+      const teile = schluessel.split("|");
+      element = document.querySelector("#" + teile[0] + ' > [data-id="' + teile[1] + '"]');
+    }
+    if (!element || !element.isConnected || element.offsetParent === null) return;
+    const unterschied = alt - element.getBoundingClientRect().top;
+    if (Math.abs(unterschied) < 1) return;
+    element.animate(
+      [{ transform: "translateY(" + unterschied + "px)" }, { transform: "none" }],
+      { duration: wenigBewegung.matches ? 160 : ZEIT + 50, easing: WECHSEL_KURVE });
+  });
+}
+
+// Alles, was unter einem Element steht (z. B. unter einer Liste), als Elementliste
+function elementeDarunter(element) {
+  const liste = [];
+  for (let e = element.nextElementSibling; e; e = e.nextElementSibling) liste.push(e);
+  return liste;
+}
+
+
+// --- 8. Aufklappbereiche (<details>) fahren weich auf und zu ---
+// Ein Tipp auf die Überschrift (summary) lässt den Bereich in der Höhe wachsen oder schrumpfen, der Inhalt
+// blendet dabei leicht mit; alles darunter rutscht mit. Auch mitten in der Bewegung umschaltbar:
+// sie beginnt dort, wo man gerade ist. Aus dem Code heraus: setzeDetails(element, true/false).
+const DETAILS_ZEIT = 380;
+
+function detailsZielOffen(d) {
+  return d.zielOffen === undefined ? d.open : d.zielOffen;
+}
+
+// Höhe des zugeklappten Bereichs: bis zur Unterkante der Überschrift plus Innenabstand unten
+function detailsZuHoehe(d) {
+  const stil = getComputedStyle(d);
+  const summary = d.querySelector(":scope > summary");
+  return summary.getBoundingClientRect().bottom - d.getBoundingClientRect().top +
+    parseFloat(stil.paddingBottom) + parseFloat(stil.borderBottomWidth);
+}
+
+function setzeDetails(d, offen) {
+  if (detailsZielOffen(d) === offen) return;
+  if (d.offsetParent === null) { d.open = offen; return; }   // unsichtbar: nichts zu animieren
+
+  const ruhig = wenigBewegung.matches;
+  const start = d.getBoundingClientRect().height;   // auch mitten in einer Bewegung stimmt, was man sieht
+  (d.detailsBewegungen || []).forEach(function (b) { b.cancel(); });
+  const nummer = d.detailsNummer = (d.detailsNummer || 0) + 1;
+  d.zielOffen = offen;
+  d.classList.toggle("schliesst", !offen);   // der Pfeil dreht sofort, auch solange „open“ noch dran ist
+  d.style.overflow = "hidden";
+  d.style.height = start + "px";
+  if (offen) d.open = true;   // der Inhalt muss da sein, um ihn zu messen (löst ggf. „toggle“ aus, z. B. Verlauf)
+
+  const los = function () {
+    if (d.detailsNummer !== nummer) return;
+    d.style.height = "";
+    const ende = offen ? d.getBoundingClientRect().height : detailsZuHoehe(d);
+    d.style.height = start + "px";   // bis die Bewegung startet
+    const dauer = ruhig ? 180 : DETAILS_ZEIT;
+    const bewegungen = [d.animate([{ height: start + "px" }, { height: ende + "px" }], { duration: dauer, easing: WECHSEL_KURVE })];
+    for (const kind of Array.from(d.children)) {
+      if (kind.tagName === "SUMMARY") continue;
+      bewegungen.push(kind.animate(
+        (offen ? [0, 1] : [1, 0]).map(function (o) {
+          return ruhig ? { opacity: o } : { opacity: o, transform: "translateY(" + (1 - o) * -10 + "px)" };
+        }),
+        { duration: dauer, easing: WECHSEL_KURVE, fill: "forwards" }));
+    }
+    d.detailsBewegungen = bewegungen;
+    bewegungen[0].onfinish = function () {
+      if (d.detailsNummer !== nummer) return;
+      bewegungen.forEach(function (b) { b.cancel(); });
+      d.style.height = ""; d.style.overflow = "";
+      d.classList.remove("schliesst");
+      d.zielOffen = undefined;
+      d.detailsBewegungen = null;
+      if (!offen) d.open = false;
+    };
+  };
+  // Beim Aufklappen kurz warten, bis die App den Inhalt gefüllt hat (der Verlauf baut sich erst beim Öffnen auf)
+  if (offen) setTimeout(function () { requestAnimationFrame(los); }, 0); else los();
+}
+
+// Jede Überschrift in der ganzen App: Tipp = weich auf- oder zuklappen
+document.addEventListener("click", function (ereignis) {
+  const summary = ereignis.target.closest("summary");
+  if (!summary || !summary.parentElement || summary.parentElement.tagName !== "DETAILS") return;
+  ereignis.preventDefault();
+  const d = summary.parentElement;
+  setzeDetails(d, !detailsZielOffen(d));
+});
 
 richtePlusKnoepfeEin();

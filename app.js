@@ -308,6 +308,7 @@ function zeigeHabits() {
     });
 
     const zeile = document.createElement("li");
+    zeile.dataset.id = habit.id;
     zeile.append(hochKnopf, runterKnopf, knopf, herzKnopf, umbenennenKnopf, entfernenKnopf);
     liste.append(zeile);
   }
@@ -367,7 +368,13 @@ function entferneHabit(id) {
   if (stelle === -1) return;
   const habit = habits[stelle];
   speichern("checkliste-punkte", habits.filter(function (h) { return h.id !== id; }));
-  zeigeHabits();
+  // Wie bei den To-dos: erst weich ausblenden, dann neu aufbauen; die Zeilen darunter rücken gleitend nach
+  const liste = document.getElementById("habit-liste");
+  const orte = merkeOrte(Array.from(liste.querySelectorAll(":scope > li[data-id]")).concat(elementeDarunter(liste)));
+  weichAusblenden([liste.querySelector('li[data-id="' + id + '"]')]).then(function () {
+    zeigeHabits();
+    gleiteNach(orte);
+  });
   zeigeRueckgaengig("„" + habit.name + "“ entfernt", function () {
     const liste = ladeHabits().slice();
     liste.splice(stelle, 0, habit); // wieder an die alte Stelle; der Verlauf hängt an der id
@@ -378,13 +385,17 @@ function entferneHabit(id) {
 
 // Knopf „Habits bearbeiten“: blendet ✏️/✕ und das Hinzufügen-Formular ein und aus
 document.getElementById("habits-bearbeiten-knopf").addEventListener("click", function () {
+  const knopf = this;
   const liste = document.getElementById("habit-liste");
-  liste.classList.toggle("bearbeiten-modus");
-  document.getElementById("habit-neu").classList.toggle("versteckt");
-  document.getElementById("habit-halten-hinweis").classList.toggle("versteckt");
-  const offen = liste.classList.contains("bearbeiten-modus");
-  this.textContent = offen ? "Fertig" : "Habits bearbeiten";
-  this.classList.toggle("offen", offen);   // Aussehen im CSS: gefüllt, solange man bearbeitet
+  const offen = !liste.classList.contains("bearbeiten-modus");
+  // Derselbe Wisch wie bei „Plan bearbeiten“ im Gym: nach rechts beim Öffnen, zurück nach links beim Schließen
+  weicherWechsel(liste, knopf, function () {
+    liste.classList.toggle("bearbeiten-modus", offen);
+    document.getElementById("habit-neu").classList.toggle("versteckt", !offen);
+    document.getElementById("habit-halten-hinweis").classList.toggle("versteckt", !offen);
+    knopf.textContent = offen ? "Fertig" : "Habits bearbeiten";
+    knopf.classList.toggle("offen", offen);   // Aussehen im CSS: gefüllt, solange man bearbeitet
+  }, offen ? 1 : -1);
 });
 
 document.getElementById("habit-neu").addEventListener("submit", function (ereignis) {
@@ -726,7 +737,12 @@ if (!laden("tagebuch-bereinigt", false)) {
   speichern("tagebuch-bereinigt", true);
 }
 
-// Baut die Felder für den gewählten Tag auf (so viele, wie Einträge gespeichert sind)
+// Das Feld, das gerade neu angelegt (oder per „Rückgängig“ zurückgeholt) wurde: es wächst weich herein
+let neuesTagebuchFeld = null;   // { art, nr }
+
+// Baut die Felder für den gewählten Tag auf (so viele, wie Einträge gespeichert sind).
+// Jedes Feld über dem ersten hat ein Kreuz zum Entfernen (1 Sekunde gedrückt halten, danach „Rückgängig“,
+// genau wie bei Habits und To-dos).
 function zeigeTagebuch() {
   const tag = laden("tagebuch", {})[gewaehlterTag] || leererTagebuchTag();
 
@@ -736,16 +752,38 @@ function zeigeTagebuch() {
     const eintraege = tag[art] && tag[art].length > 0 ? tag[art] : [""];
 
     eintraege.forEach(function (text, nr) {
+      const zeile = document.createElement("div");
+      zeile.className = "tagebuch-zeile";
       const feld = document.createElement("input");
       feld.className = "tagebuch-feld";
       feld.placeholder = (nr + 1) + ".";
       feld.value = text;
       feld.addEventListener("input", function () {
-        speichereTagebuchFeld(art, nr, feld.value);
+        // Die Stelle wird frisch gelesen: nach dem Entfernen eines Feldes davor ändert sie sich
+        speichereTagebuchFeld(art, Array.from(behaelter.children).indexOf(zeile), feld.value);
       });
       // Nach dem Tippen (Feld verlassen) das Archiv auffrischen – falls ein früherer Tag geändert wurde
       feld.addEventListener("change", zeigeTagebuchArchiv);
-      behaelter.append(feld);
+      zeile.append(feld);
+
+      if (nr > 0) {
+        const entfernen = document.createElement("button");
+        entfernen.className = "tagebuch-entfernen";
+        entfernen.title = "Entfernen (gedrückt halten)";
+        entfernen.append(symbol("kreuz"));
+        halteZumBestaetigen(entfernen, "Feld entfernen", function () { entferneTagebuchFeld(art, zeile); });
+        zeile.append(entfernen);
+      }
+      behaelter.append(zeile);
+
+      if (neuesTagebuchFeld && neuesTagebuchFeld.art === art && neuesTagebuchFeld.nr === nr) {
+        neuesTagebuchFeld = null;
+        zeile.animate(
+          wenigBewegung.matches
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [{ opacity: 0, transform: "translateY(-18px) scale(0.97)" }, { opacity: 1, transform: "none" }],
+          { duration: wenigBewegung.matches ? 160 : ZEIT_LANG - 50, easing: WECHSEL_KURVE });
+      }
     });
   }
 }
@@ -758,6 +796,42 @@ function speichereTagebuchFeld(art, nr, text) {
   tag[art][nr] = text;
   tagebuch[gewaehlterTag] = tag;
   speichern("tagebuch", tagebuch);
+}
+
+// Entfernt ein Feld samt Text. Es blendet weich aus, die Felder darunter rücken gleitend nach,
+// und „Rückgängig“ holt es an seine Stelle zurück.
+function entferneTagebuchFeld(art, zeile) {
+  const behaelter = zeile.parentElement;
+  const nr = Array.from(behaelter.children).indexOf(zeile);
+  const datum = gewaehlterTag;
+  const tagebuch = laden("tagebuch", {});
+  const tag = tagebuch[datum];
+  if (!tag || !tag[art] || nr < 1 || nr >= tag[art].length) return;
+  const text = tag[art].splice(nr, 1)[0];
+  speichern("tagebuch", tagebuch);
+
+  const orte = merkeOrte(Array.from(document.querySelectorAll("#tagebuch > *, .tagebuch-zeile")));
+  weichAusblenden([zeile]).then(function () {
+    zeile.remove();
+    Array.from(behaelter.querySelectorAll(".tagebuch-feld")).forEach(function (f, i) { f.placeholder = (i + 1) + "."; });
+    gleiteNach(orte);
+    zeigeTagebuchArchiv();
+  });
+  zeigeRueckgaengig("Eintrag entfernt", function () {
+    const neu = laden("tagebuch", {});
+    const heutiger = neu[datum] || leererTagebuchTag();
+    if (!heutiger[art]) heutiger[art] = [""];
+    heutiger[art].splice(nr, 0, text);   // wieder an die alte Stelle
+    neu[datum] = heutiger;
+    speichern("tagebuch", neu);
+    if (datum === gewaehlterTag) {
+      neuesTagebuchFeld = { art: art, nr: nr };
+      const davor = merkeOrte(Array.from(document.querySelectorAll("#tagebuch > *")));
+      zeigeTagebuch();
+      gleiteNach(davor);
+    }
+    zeigeTagebuchArchiv();
+  });
 }
 
 // „+“-Knopf: ein weiteres Feld unter der Liste. Ist das letzte Feld noch leer,
@@ -779,7 +853,11 @@ for (const knopf of document.querySelectorAll(".tagebuch-plus")) {
     tagebuch[gewaehlterTag] = tag;
     speichern("tagebuch", tagebuch);
 
+    // Das neue Feld wächst herein, alles darunter rutscht gleitend nach
+    neuesTagebuchFeld = { art: art, nr: tag[art].length - 1 };
+    const davor = merkeOrte(Array.from(document.querySelectorAll("#tagebuch > *")));
     zeigeTagebuch();
+    gleiteNach(davor);
     const neueFelder = document.querySelectorAll("#tagebuch-" + art + " .tagebuch-feld");
     neueFelder[neueFelder.length - 1].focus();
   });
@@ -845,7 +923,7 @@ function zeigeAffirmationen() {
 
   if (text.trim() === "") {
     bereich.textContent = "Noch keine Affirmationen. Tippe unten auf „Affirmationen bearbeiten“.";
-    document.getElementById("affirmationen-bearbeiten").open = true;
+    setzeDetails(document.getElementById("affirmationen-bearbeiten"), true);
   }
 
   let liste = null;
@@ -882,7 +960,7 @@ function zeigeAffirmationen() {
 
   // Im Tagebuch: aufgeklappt, solange heute noch nicht gelesen (oder noch kein Text da ist)
   document.getElementById("affirmationen-status").textContent = gelesen ? "· heute gelesen" : "";
-  document.getElementById("affirmationen").open = !gelesen || text.trim() === "";
+  setzeDetails(document.getElementById("affirmationen"), !gelesen || text.trim() === "");
 }
 
 document.getElementById("affirmationen-gelesen").addEventListener("click", function () {
@@ -893,7 +971,7 @@ document.getElementById("affirmationen-gelesen").addEventListener("click", funct
 
 document.getElementById("affirmationen-speichern").addEventListener("click", function () {
   speichern("affirmationen-text", document.getElementById("affirmationen-eingabe").value);
-  document.getElementById("affirmationen-bearbeiten").open = false;
+  setzeDetails(document.getElementById("affirmationen-bearbeiten"), false);
   zeigeAffirmationen();
 });
 
@@ -3583,7 +3661,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v62";
+const APP_VERSION = "v63";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).

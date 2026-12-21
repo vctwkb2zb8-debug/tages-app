@@ -305,7 +305,7 @@ summary::after {
   transition: transform var(--zeit) var(--kurve);
 }
 
-details[open] > summary::after {
+details[open]:not(.schliesst) > summary::after {
   transform: rotate(-135deg);    /* offen: Pfeil nach oben */
   margin-top: 10px;
 }
@@ -913,7 +913,6 @@ button.heute-zeile:active {
 #todo-liste.bearbeiten-modus button.bearbeiten {
   display: block;
   padding: 10px 7px;             /* fünf Knöpfe pro Zeile: etwas enger */
-  animation: einblenden var(--zeit) var(--kurve) both;
 }
 
 /* Im Bearbeiten-Modus ersetzt der Herz-Knopf das Anzeige-Herz */
@@ -1003,7 +1002,31 @@ button.heute-zeile:active {
   display: block;
   width: 100%;
   box-sizing: border-box;        /* Rand zählt zur Breite, sonst ragt das Feld rechts raus */
+}
+
+/* Eine Zeile = Feld (+ Kreuz zum Entfernen bei jedem Feld ab dem zweiten, rechts im Feld) */
+.tagebuch-zeile {
+  position: relative;
   margin-bottom: 8px;
+  border-radius: var(--radius);  /* die Halte-Füllung beim Entfernen folgt der Rundung */
+}
+
+.tagebuch-zeile:has(.tagebuch-entfernen) .tagebuch-feld {
+  padding-right: 46px;           /* Platz fürs Kreuz */
+}
+
+.tagebuch-entfernen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: var(--text-leise);
 }
 
 /* „+“-Knopf unter jeder Liste: ein weiteres Feld */
@@ -1121,13 +1144,13 @@ button.heute-zeile:active {
   float: none;
 }
 
-#affirmationen-bearbeiten[open] summary {
+#affirmationen-bearbeiten[open]:not(.schliesst) summary {
   background: var(--text);
   border-color: var(--text);
   color: var(--hintergrund);
 }
 
-#affirmationen-bearbeiten[open] summary::after {
+#affirmationen-bearbeiten[open]:not(.schliesst) summary::after {
   border-color: var(--hintergrund);
 }
 
