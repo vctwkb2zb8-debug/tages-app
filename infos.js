@@ -1,6 +1,6 @@
-// ===== „Auf einen Blick“: die Infos unten auf „Heute“ =====
-// Termine, Wichtiges, Geburtstage, Mails, Sport, Body und der Blick auf morgen. Alle Blöcke sehen aus
-// wie „Gym diese Woche“: kleine Kopfzeile (links der Name, rechts der Stand), darunter offen die Zeilen.
+// ===== „Auf einen Blick“: die Infos auf „Heute“ =====
+// Über dem Wochenbild: der Blick auf morgen, Termine, Wichtiges, Geburtstage, Mails und Sport. Darunter: Body.
+// Alle Blöcke sehen gleich aus: kleine Kopfzeile (links der Name, rechts der Stand), darunter offen die Zeilen.
 // Die Daten kommen aus der Morgen-/Abend-Mail und von der Garmin-Uhr (Speicher „mail-daten“). Hier wird
 // nur angezeigt, nichts gespeichert. Das Wetter von heute steht oben unter dem Datum (zeigeWetter).
 //
@@ -89,29 +89,42 @@ function mailBlock() {
   return infoBlock("Mails", mails.length ? mails.length + " offen" : "", { adresse: GMAIL_APP }, zeilen);
 }
 
-// Gelaufene Kilometer dieser Woche laut Strava (aus dem neuesten Mail-Code)
-function laufKilometer() {
+// Gelaufene Kilometer seit Montag laut Strava (aus dem neuesten Mail-Code)
+function laufKilometer(montag) {
   const code = neuesterAppCode();
   const km = ((code && code.strava) || [])
-    .filter(function (e) { return e.typ === "laufen" && e.datum >= montagVon(heute()); })
+    .filter(function (e) { return e.typ === "laufen" && e.datum >= montag; })
     .reduce(function (summe, e) { return summe + (e.km || 0); }, 0);
   return Math.round(km * 10) / 10;
 }
 
-// Laufen, Mobility und was sonst ein Wochenziel hat. Gym steht schon oben (ohneGym = true).
-function sportBlock(ohneGym) {
-  const stand = sportStand(montagVon(heute()), heute()).filter(function (z) {
-    return !(ohneGym && z.id === "krafttraining");
+// An welchen Tagen war diese Woche Gym? z. B. "Mo, Mi"
+function gymTage(montag, bis) {
+  return WOCHENTAG_KURZ.filter(function (name, i) {
+    const tag = verschiebeTag(montag, i);
+    return tag <= bis && gymErledigt(tag);
+  }).join(", ");
+}
+
+// Alles mit Wochenziel untereinander: Laufen, Gym, Mobility …
+function sportBlock() {
+  const bis = heuteTag();
+  const montag = montagVon(bis);
+  // „Sport diese Woche“ und „Training“ haben in den Einstellungen eigene Schalter
+  const stand = sportStand(montag, bis).filter(function (z) {
+    return z.id === "krafttraining" ? kastenAn("training") || kastenAn("sport") : kastenAn("sport");
   });
-  const km = laufKilometer();
+  for (const z of stand) if (z.id === "krafttraining") z.ist = zaehleWoche("gym");   // zählt auch eingetragene Sätze
+  const km = kastenAn("sport") ? laufKilometer(montag) : 0;
   // Gelaufen, aber kein Laufziel gesetzt: trotzdem zeigen
   if (km > 0 && !stand.some(function (z) { return z.id === "laufen"; })) stand.unshift({ id: "laufen", name: "Laufen", soll: 0 });
   if (stand.length === 0) return null;
-  const tageUebrig = 7 - wochentag(heute());   // heute mitgezählt, bis Sonntag
+  const tageUebrig = 7 - wochentag(bis);   // heute mitgezählt, bis Sonntag
 
   const zeilen = stand.map(function (z) {
     const unter = [];
     if (z.id === "laufen" && km > 0) unter.push(deutscheZahl(km) + " km");
+    if (z.id === "krafttraining" && z.ist > 0) unter.push(gymTage(montag, bis));
     const offen = z.soll - z.ist;
     if (offen > 0 && offen >= tageUebrig) {
       unter.push("wird knapp, noch " + tageUebrig + (tageUebrig === 1 ? " Tag" : " Tage"));
@@ -125,34 +138,33 @@ function sportBlock(ohneGym) {
     }
     return zeile;
   });
-  return infoBlock("Sport diese Woche", "", { bereich: "habits" }, zeilen);
+  return infoBlock("Sport diese Woche", "", { bereich: kastenAn("sport") ? "habits" : "gym" }, zeilen);
 }
 
-// Body: Einschätzung mit Ampel und die wichtigsten Werte. Ein Tipp öffnet den Reiter „Body“.
+// Body: wie erholt, was heißt das für heute, und die wichtigsten Werte mit dem eigenen 7-Tage-Schnitt.
+// Die ausführlichen Hinweise stehen im Reiter „Body“ (ein Tipp öffnet ihn).
 function bodyBlock() {
   const neueste = neuesteKoerperdaten();
   if (!neueste) return null;
   const k = neueste.koerper;
 
-  const fazit = infoZeile("", k.fazit || "", (k.hinweise || []).slice(0, 2).join(" "));
-  const ampel = baue("span", "info-ampel ampel-" + (k.ampel || "keine"));
-  ampel.append(symbol(ampelSymbol(k)));
-  fazit.prepend(ampel);
-
   const werte = baue("span", "info-werte");
-  for (const [name, wert] of [
-    ["Schlaf", zahlText(k.schlaf && k.schlaf.h, 1) && zahlText(k.schlaf.h, 1) + " h"],
-    ["HRV", zahlText(k.hrv && k.hrv.nacht)],
-    ["Ruhepuls", zahlText(k.ruhepuls && k.ruhepuls.wert)],
-    ["Battery", zahlText(k.body_battery && k.body_battery.max)]
+  for (const [name, feld, wert, stellen, einheit] of [
+    ["Schlaf", k.schlaf, "h", 1, " h"],
+    ["HRV", k.hrv, "nacht", 0, ""],
+    ["Ruhepuls", k.ruhepuls, "wert", 0, ""],
+    ["Battery", k.body_battery, "max", 0, ""]
   ]) {
-    if (!wert) continue;
-    const feld = baue("span");
-    feld.append(baue("strong", "", wert), baue("span", "", name));
-    werte.append(feld);
+    const zahl = zahlText(feld && feld[wert], stellen);
+    if (!zahl) continue;
+    const spalte = baue("span");
+    spalte.append(baue("strong", "", zahl + einheit), baue("span", "", name));
+    const schnitt = zahlText(feld.schnitt7, stellen);
+    if (schnitt) spalte.append(baue("span", "info-schnitt", "Ø " + schnitt));
+    werte.append(spalte);
   }
   return infoBlock("Body", k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern",
-    { bereich: "body" }, werte.childElementCount ? [fazit, werte] : [fazit]);
+    { bereich: "body" }, werte.childElementCount ? [tagesform(k), werte] : [tagesform(k)]);
 }
 
 // Abends: was morgen ansteht (Abend-Mail, die sich auf morgen bezieht)
@@ -191,11 +203,13 @@ function zeigeInfos() {
     }
     bloecke.push(mailBlock());
   }
-  if (kastenAn("sport")) bloecke.push(sportBlock(kastenAn("training")));
-  if (kastenAn("koerper")) bloecke.push(bodyBlock());
+  bloecke.push(sportBlock());
 
   const da = bloecke.filter(Boolean);
-  const bereich = document.getElementById("heute-kaesten");
-  bereich.replaceChildren();
-  if (da.length > 0) bereich.append(baue("h2", "", "Auf einen Blick"), ...da);
+  const blick = document.getElementById("heute-blick");
+  blick.replaceChildren();
+  if (da.length > 0) blick.append(baue("h2", "", "Auf einen Blick"), ...da);
+
+  const body = kastenAn("koerper") ? bodyBlock() : null;
+  document.getElementById("heute-kaesten").replaceChildren(...(body ? [body] : []));
 }

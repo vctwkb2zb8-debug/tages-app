@@ -891,6 +891,15 @@ html[data-zeit="abend"] #heute .szene-titel {
   color: var(--text-leise);
 }
 
+/* abends: Text unter den Habit-Kreisen */
+.habit-kreise ~ .heute-neben {
+  margin-top: 20px;
+}
+
+.habit-kreise ~ .heute-neben:not(.versteckt) ~ .heute-neben {
+  margin-top: 4px;
+}
+
 .heute-textknopf {
   min-height: 44px;
   padding: 0;
@@ -1067,45 +1076,6 @@ html[data-zeit="abend"] #heute .szene-titel {
   transform: none;
 }
 
-/* --- Gym diese Woche --- */
-.gym-woche-kopf {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: var(--text-leise);
-}
-
-.gym-woche-tage {
-  display: flex;
-  justify-content: space-between;
-}
-
-.gym-tag {
-  width: 36px;
-  height: 36px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid transparent;
-  border-radius: 50%;
-  font-size: 13px;
-  font-weight: 500;
-  color: #a2a2a9;
-}
-
-.gym-tag.heute {
-  border-color: #ffffff;
-  color: #ffffff;
-}
-
-.gym-tag.an {
-  background-color: #ffffff;
-  border-color: #ffffff;
-  color: #0d0d10;
-}
-
 /* --- Deine Woche --- */
 #wochenbild {
   --spalte: 30px;
@@ -1240,12 +1210,16 @@ html[data-zeit="abend"] #heute .szene-titel {
   opacity: 1;
 }
 
-/* --- Auf einen Blick: Termine, Mails, Sport, Body (infos.js) --- */
-#heute-mehr {
-  margin-top: 64px;
+/* --- Auf einen Blick: Termine, Mails, Sport, darunter Body (infos.js) --- */
+#heute-blick {
+  margin-top: 26px;
 }
 
-/* Ein Block = Kopfzeile wie bei „Gym diese Woche“, darunter offene Zeilen. Oft ist er ganz antippbar. */
+#heute-mehr {
+  margin-top: 52px;
+}
+
+/* Ein Block = kleine Kopfzeile, darunter offene Zeilen. Oft ist er ganz antippbar. */
 .info-block {
   display: block;
   width: 100%;
@@ -1350,17 +1324,57 @@ html[data-zeit="abend"] #heute .szene-titel {
   color: var(--text-leise);
 }
 
-/* Body: Ampel im Kreis, darunter die Werte nebeneinander */
-.info-ampel {
+/* Body: wie erholt (Zeichen im Kreis, Überschrift, was das heißt), darunter die Werte nebeneinander.
+   Dieselbe Tagesform steht größer oben im Reiter „Body“. */
+.tagesform {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.info-block .tagesform {
+  margin-top: 12px;
+}
+
+.tagesform-zeichen {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   color: var(--ampel, var(--text-leise));
-  background: color-mix(in srgb, var(--ampel, var(--text-leise)) 18%, transparent);
+  background: color-mix(in srgb, var(--ampel, var(--text-leise)) 16%, transparent);
+}
+
+.tagesform-zeichen .symbol {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+
+.tagesform-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-leise);
+}
+
+.tagesform-text strong {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.tagesform-text strong.lang {
+  font-size: 17px;
+  line-height: 1.3;
 }
 
 .info-werte {
@@ -1368,7 +1382,7 @@ html[data-zeit="abend"] #heute .szene-titel {
   grid-template-columns: repeat(4, auto);
   justify-content: space-between;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 22px;
 }
 
 .info-werte > span {
@@ -1386,6 +1400,10 @@ html[data-zeit="abend"] #heute .szene-titel {
   color: var(--text);
 }
 
+.info-werte .info-schnitt {
+  color: #7f7f87;
+}
+
 #mailcode-knopf {
   margin-top: 32px;
 }
@@ -1396,7 +1414,6 @@ html[data-zeit="abend"] #heute .szene-titel {
 .kreis > *,
 .ring,
 .ring .symbol,
-.gym-tag,
 .heute-todo,
 .halb-zeichen {
   transition: background-color 0.3s var(--kurve), border-color 0.3s var(--kurve), color 0.3s var(--kurve),
@@ -1409,7 +1426,7 @@ html[data-zeit="abend"] #heute .szene-titel {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #heute :is(.kreis, .kreis > *, .ring, .symbol, .gym-tag, .heute-todo, .halb-zeichen),
+  #heute :is(.kreis, .kreis > *, .ring, .symbol, .heute-todo, .halb-zeichen),
   #heute.weich :is(#szene, .szene-scheibe, .huegel, .woche-farbe span) {
     transition: none;
   }
@@ -1429,7 +1446,7 @@ html[data-zeit="abend"] #heute .szene-titel {
   }
 }
 
-/* iPad: Szene über die volle Breite, darunter links der Tag, rechts die Woche */
+/* iPad: Szene über die volle Breite, darunter links der Tag, rechts die Woche und Body */
 @media (min-width: 800px) {
   #heute {
     --seitenrand: 40px;
@@ -1440,7 +1457,7 @@ html[data-zeit="abend"] #heute .szene-titel {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     grid-template-rows: auto 1fr;
-    grid-template-areas: "tag woche" "mehr woche";
+    grid-template-areas: "tag woche" "tag mehr";
     column-gap: 48px;
   }
 
@@ -2539,10 +2556,6 @@ html[data-zeit="abend"] #heute .szene-titel {
   margin: 0 0 12px;
 }
 
-.body-karte.body-heute {
-  margin: 12px 0 20px;
-}
-
 /* ----- Einschätzung für heute: Zeichen im Kreis, Fazit, Hinweise ----- */
 :root {
   --ampel-gruen: #0ca30c;
@@ -2555,53 +2568,75 @@ html[data-zeit="abend"] #heute .szene-titel {
 .ampel-rot { --ampel: var(--ampel-rot); }
 
 .body-heute {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 12px;
-  align-items: center;
+  margin: 8px 0 34px;
 }
 
-.body-ampel {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: var(--ampel, var(--text-leise));
-  background: color-mix(in srgb, var(--ampel, var(--text-leise)) 16%, transparent);
+.body-heute .tagesform {
+  gap: 16px;
 }
 
-.body-ampel .symbol {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2.2;
+.body-heute .tagesform-zeichen {
+  width: 52px;
+  height: 52px;
 }
 
-.body-heute strong {
+.body-heute .tagesform-zeichen .symbol {
+  width: 26px;
+  height: 26px;
+}
+
+.body-heute .tagesform-text {
   font-size: 17px;
-  font-weight: 600;
-  line-height: 1.35;
 }
 
-.body-heute ul {
-  grid-column: 1 / -1;
+.body-heute .tagesform-text strong:not(.lang) {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+/* Hinweise: die Zeichen stehen unter der Ampel, die Sätze unter der Überschrift */
+.body-hinweise {
   list-style: none;
+  margin: 22px 0 0;
   padding: 0;
-  margin: 12px 0 0;
-  color: var(--text-leise);
-  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.body-heute ul:empty {
+.body-hinweise:empty {
   display: none;
 }
 
-.body-heute li {
-  padding: 5px 0;
+.body-hinweise li {
+  display: flex;
+  gap: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #d6d6da;
 }
 
-.body-heute li:last-child {
-  padding-bottom: 0;
+.hinweis-zeichen {
+  flex: none;
+  width: 52px;
+  height: 1.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hinweis-zeichen .symbol {
+  width: 20px;
+  height: 20px;
+}
+
+/* ohne passende Kennzahl: ein kleiner Punkt */
+.hinweis-zeichen:empty::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-leise);
 }
 
 .body-zeitraum {

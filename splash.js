@@ -3,7 +3,7 @@
 // Das Bild steht schon im HTML (Block #splash), damit vom ersten Moment an etwas zu sehen ist; diese
 // Datei bewegt es nur. Ablauf: Kreis → „d“ → „daily“ → zurück zum Kreis → Blinzeln → Flug in die Sonne:
 // der Hintergrund gibt „Heute“ frei, der Kreis fliegt zur Sonne (morgens hinter den Hügeln, mittags oben,
-// abends ist es der Mond), legt sich genau auf ihren Rand und geht in ihr auf. Danach erscheint die Überschrift.
+// abends ist es der Mond), wird dabei kleiner als sie und geht in ihrer Mitte auf. Danach erscheint die Überschrift.
 // Ist die App nach dem Blinzeln noch nicht fertig, dreht sich der Kreis als Ladeanzeige weiter, bis
 // beendeSplash() gerufen wird (das macht das Ende von app.js). Tippen überspringt alles.
 //
@@ -31,6 +31,8 @@
   const AUFGEHEN = [1000, 1450];     // … und der Ring löst sich in der Sonne auf
   const PULS = [1000, 1700];         // die Sonne wird dabei kurz ein wenig größer
   const TITEL_EIN = [1300, 2000];    // danach erscheint die Überschrift
+  const GROESSE = 0.56;              // so groß kommt das Zeichen an, gemessen an der Sonne (1 = gleich groß)
+  const VERSINKEN = 0.6;             // beim Auflösen schrumpft es noch auf diesen Anteil
   const RING = 82.5;                 // Durchmesser des Kreises in Einheiten der Zeichnung (mit Strichstärke)
   const RING_LINKS = 1.875;          // so weit links von der Mitte der Zeichnung sitzt der Kreis
 
@@ -177,7 +179,7 @@
     const r = sonne.getBoundingClientRect(), o = overlay.getBoundingClientRect(), b = svg.getBoundingClientRect();
     if (!r.width || r.bottom < 0 || r.top > o.height) return null;
     const einheit = b.width / 300;   // so viele px ist eine Einheit der Zeichnung groß
-    const ziel = r.width / (RING * einheit);   // am Ende ist der Ring genau so groß wie die Sonne
+    const ziel = GROESSE * r.width / (RING * einheit);
 
     // Die Linie des hinteren Hügels in Bildschirm-Pixeln: dahinter verschwindet der Ring wie die Sonne
     const huegel = bereich.querySelector(".huegel"), h = huegel.ownerSVGElement.getBoundingClientRect();
@@ -185,7 +187,8 @@
     return {
       titel: bereich.querySelector("#szene-inhalt") || bereich.querySelector("h2"),
       sonne: sonne,
-      dx: r.left + r.width / 2 - (o.left + o.width / 2) + RING_LINKS * einheit * ziel,
+      dx: r.left + r.width / 2 - (o.left + o.width / 2),
+      links: RING_LINKS * einheit,   // der Kreis sitzt etwas links in der Zeichnung: wird mit der Größe ausgeglichen
       dy: r.top + r.height / 2 - (o.top + o.height / 2),
       ziel: ziel,
       linie: zahlen.map(function (z, i) { return i % 2 ? h.top + z * h.height / 130 : h.left + z * h.width / 390; }),
@@ -197,8 +200,9 @@
   function fliege(s, a) {
     overlay.style.setProperty("--splash-hg", String(1 - glatt(phase(s, HINTERGRUND[0], HINTERGRUND[1]))));
     const an = feder(s / 1000);   // 0 → 1
-    svg.style.transform = "translate(" + (a.dx * an).toFixed(2) + "px," + (a.dy * an).toFixed(2) + "px) scale(" +
-      mische(1, a.ziel, an).toFixed(4) + ")";
+    const mass = mische(1, a.ziel, an) * mische(1, VERSINKEN, glatt(phase(s, AUFGEHEN[0], AUFGEHEN[1])));
+    svg.style.transform = "translate(" + ((a.dx + a.links * mass) * an).toFixed(2) + "px," +
+      (a.dy * an).toFixed(2) + "px) scale(" + mass.toFixed(4) + ")";
 
     // Die Hügellinie kommt von unten mit hoch und liegt bei der Ankunft genau auf dem Hügel
     const tiefer = a.hoehe * Math.max(0, 1 - an);

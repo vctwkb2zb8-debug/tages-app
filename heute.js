@@ -1,6 +1,6 @@
 // ===== Startseite „Heute“: Tageslauf oben, Wochenbild darunter =====
 // Aufbau: Szene (Himmel, Sonne/Mond, Hügel) → Umschalter Morgen/Tag/Abend → Inhalt zur Tageszeit
-//         → „Gym diese Woche“ → „Deine Woche“ → „Auf einen Blick“ (Termine, Mails …: infos.js).
+//         → „Auf einen Blick“ (Termine, Mails, Sport: infos.js) → „Deine Woche“ → Body (infos.js).
 //
 // Die wichtigste Regel hier: EIN HAKEN EXISTIERT NUR EINMAL. Nichts auf dieser Seite merkt sich selbst,
 // ob etwas erledigt ist. Jeder Kreis fragt hakenStand(schluessel), und der liest immer aus dem Speicher
@@ -394,7 +394,7 @@ function waehleZeit(zeit) {
   if (zeit === heuteZeit()) return;
   const seite = document.getElementById("heute");
   // Was darunter steht, gleitet an seinen neuen Platz, falls der Inhalt höher oder niedriger wird
-  const orte = merkeOrte([document.getElementById("gym-woche"), document.getElementById("wochenbild"),
+  const orte = merkeOrte([document.getElementById("heute-blick"), document.getElementById("wochenbild"),
     document.getElementById("heute-mehr")]);
   zeitWahl = zeit;
   seite.classList.add("weich");   // ab jetzt wechseln die Farben weich (beim Öffnen stehen sie sofort)
@@ -477,25 +477,18 @@ function todoZeilen() {
   return [liste];
 }
 
+// Abends dieselben Habit-Kreise wie am Morgen, darunter der Blick auf die Nacht
 function abendZeilen() {
-  const teile = [];
-  const habits = heuteHabits();
-  if (habits.length > 0) {
-    const zahl = baue("p", "heute-gross");
-    teile.push(lebendig(zahl, function () {
-      const fertig = habits.filter(function (h) { return hakenStand("habit:" + h.id) === "x"; }).length;
-      zahl.textContent = fertig + " von " + habits.length + " Habits geschafft";
+  const teile = habitKreise();
+  // Sind alle Herz-Habits (Mindestanforderungen) erledigt, ist der Tag ein Erfolg
+  const mindest = ladeEinstellungen().mindest;
+  const herzen = heuteHabits().length ? ladeHabits().filter(function (h) { return mindest.includes(h.id); }) : [];
+  if (herzen.length > 0) {
+    const erfolg = baue("p", "heute-neben", "Alle Herz-Habits geschafft. Ein erfolgreicher Tag.");
+    teile.push(lebendig(erfolg, function () {
+      erfolg.classList.toggle("versteckt",
+        !herzen.every(function (h) { return hakenStand("habit:" + h.id) === "x"; }));
     }));
-    // Sind alle Herz-Habits (Mindestanforderungen) erledigt, ist der Tag ein Erfolg
-    const mindest = ladeEinstellungen().mindest;
-    const herzen = ladeHabits().filter(function (h) { return mindest.includes(h.id); });
-    if (herzen.length > 0) {
-      const erfolg = baue("p", "heute-neben", "Alle Herz-Habits geschafft. Ein erfolgreicher Tag.");
-      teile.push(lebendig(erfolg, function () {
-        erfolg.classList.toggle("versteckt",
-          !herzen.every(function (h) { return hakenStand("habit:" + h.id) === "x"; }));
-      }));
-    }
   }
   if (kastenAn("schlaf")) {
     const ohneNull = function (uhrzeit) { return uhrzeit.replace(/^0(\d)/, "$1"); };   // "07:00" → "7:00"
@@ -519,36 +512,7 @@ function zeigeTagInhalt(weich) {
 }
 
 
-// --- 4. „Gym diese Woche“ ---
-
-function zeigeGymWoche() {
-  const bereich = document.getElementById("gym-woche");
-  bereich.replaceChildren();
-  bereich.classList.toggle("versteckt", !kastenAn("training"));
-  if (!kastenAn("training")) return;
-
-  const kopf = baue("div", "gym-woche-kopf");
-  const stand = baue("span");
-  kopf.append(baue("span", "", "Gym diese Woche"), stand);
-  lebendig(stand, function () { stand.textContent = zaehleWoche("gym") + " von " + gymProWoche(); });
-
-  const tage = baue("div", "gym-woche-tage");
-  const montag = montagVon(heuteTag());
-  WOCHENTAG_KURZ.forEach(function (name, i) {
-    const datum = verschiebeTag(montag, i);
-    const kreis = baue("span", "gym-tag" + (datum === heuteTag() ? " heute" : ""), name);
-    kreis.setAttribute("role", "img");
-    tage.append(lebendig(kreis, function () {
-      const an = datum <= heuteTag() && gymErledigt(datum);
-      kreis.classList.toggle("an", an);
-      kreis.setAttribute("aria-label", name + (an ? ": trainiert" : ": kein Training"));
-    }));
-  });
-  bereich.append(kopf, tage);
-}
-
-
-// --- 5. „Deine Woche“: das Wochenbild ---
+// --- 4. „Deine Woche“: das Wochenbild ---
 
 function zeigeWochenbild() {
   const bereich = document.getElementById("wochenbild");
@@ -635,7 +599,6 @@ function zeigeTageslauf() {
   zeigeSzene(false);
   zeigeZeitWahl();
   zeigeTagInhalt(false);
-  zeigeGymWoche();
   zeigeWochenbild();
   aktualisiereHaken();   // vergisst nebenbei die Teile der alten Seite
 }
