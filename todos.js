@@ -5,7 +5,7 @@
 //
 // Diese Datei lädt VOR app.js. Hier stehen nur Funktionen und Event-Listener, die erst bei
 // einem Tipp laufen. Beim Laden der Seite darf sie noch nichts aus app.js aufrufen (laden,
-// speichern, heuteZeile …): app.js ist dann noch gar nicht da.
+// speichern, heute …): app.js ist dann noch gar nicht da.
 
 function ladeTodos() {
   return laden("todo-liste", []);
@@ -88,6 +88,8 @@ function zeigeTodos() {
   document.getElementById("todo-start").classList.toggle("versteckt", !leer);
   document.getElementById("todo-bearbeiten-knopf").classList.toggle("versteckt", leer);
   document.getElementById("todo-aufraeumen").classList.toggle("versteckt", !hatErledigte);
+  const offen = alle.filter(function (t) { return !t.erledigt; }).length;
+  document.getElementById("todo-stand").textContent = leer ? "" : offen === 0 ? "Alles erledigt" : offen + " offen";
 
   // Zeilen, die ihren Platz gewechselt haben, gleiten von der alten Stelle herüber
   for (const zeile of liste.querySelectorAll("li[data-id]")) {

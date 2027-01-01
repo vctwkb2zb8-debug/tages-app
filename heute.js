@@ -1,6 +1,6 @@
 // ===== Startseite „Heute“: Tageslauf oben, Wochenbild darunter =====
 // Aufbau: Szene (Himmel, Sonne/Mond, Hügel) → Umschalter Morgen/Tag/Abend → Inhalt zur Tageszeit
-//         → „Gym diese Woche“ → „Deine Woche“. Die Karten ganz unten (Termine, Mails …) baut app.js.
+//         → „Gym diese Woche“ → „Deine Woche“ → „Auf einen Blick“ (Termine, Mails …: infos.js).
 //
 // Die wichtigste Regel hier: EIN HAKEN EXISTIERT NUR EINMAL. Nichts auf dieser Seite merkt sich selbst,
 // ob etwas erledigt ist. Jeder Kreis fragt hakenStand(schluessel), und der liest immer aus dem Speicher
@@ -41,12 +41,16 @@ function vergissZeitWahl() {
   zeitWahl = null;
 }
 
-// Farbe der Statusleiste oben: auf „Heute“ wie der Himmel, sonst wie in index.html festgelegt
-function setzeStatusleiste(farbe) {
-  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-    if (!meta.dataset.normal) meta.dataset.normal = meta.content;
-    meta.content = farbe || meta.dataset.normal;
-  }
+// Die Farben der Tageszeit gelten für die ganze App: style.css liest sie an <html data-zeit="…">,
+// die Statusleiste oben bekommt die Himmelsfarbe.
+function setzeTageszeit() {
+  document.documentElement.dataset.zeit = heuteZeit();
+  document.querySelector('meta[name="theme-color"]').content = HIMMEL[heuteZeit()];
+}
+
+// Jeder Reiter trägt oben eine kleine Landschaft. Das Bild (Sonne und Hügel) ist dasselbe wie auf „Heute“.
+for (const kopf of document.querySelectorAll(".szene-klein")) {
+  kopf.prepend(document.querySelector("#szene .szene-bild").cloneNode(true));
 }
 
 
@@ -97,11 +101,15 @@ function hakenStand(schluessel, datum) {
   return "";
 }
 
-// Ein Tipp: offen → erledigt → offen (ein halbes Habit wird ganz)
+// Ein Tipp: offen → erledigt → offen. Habits gehen wie im Reiter: leer → ✓ → ½ → leer
+// (nur die Affirmation nicht: gelesen oder nicht gelesen)
 function kippeHaken(schluessel) {
   const teile = schluessel.split(":");
   const id = teile.slice(1).join(":");
-  const neu = hakenStand(schluessel) === "x" ? "" : "x";
+  const stand = hakenStand(schluessel);
+  const neu = teile[0] === "habit" && id !== "affirmationen"
+    ? { "": "x", "x": "/", "/": "" }[stand]
+    : stand === "x" ? "" : "x";
 
   if (teile[0] === "todos") return oeffneBereichAmTag("todos");
   if (teile[0] === "tagebuch") return oeffneBereichAmTag("tagebuch");
@@ -125,7 +133,7 @@ function kippeHaken(schluessel) {
   // Die anderen Reiter zeigen denselben Haken
   zeigeHabits();
   if (id === "affirmationen") zeigeAffirmationen();
-  zeigeHeuteMehr();   // z. B. „Diese Woche: Laufen 1/2“
+  zeigeInfos();   // z. B. „Laufen 1 von 2“
 }
 
 // Öffnet einen Reiter und stellt ihn auf den Tag dieser Seite
@@ -390,8 +398,7 @@ function waehleZeit(zeit) {
     document.getElementById("heute-mehr")]);
   zeitWahl = zeit;
   seite.classList.add("weich");   // ab jetzt wechseln die Farben weich (beim Öffnen stehen sie sofort)
-  seite.dataset.zeit = zeit;
-  setzeStatusleiste(HIMMEL[zeit]);
+  setzeTageszeit();
   document.querySelectorAll("#zeit-wahl button").forEach(function (knopf, i) {
     knopf.setAttribute("aria-pressed", ZEITEN[i][0] === zeit ? "true" : "false");
   });
@@ -438,7 +445,7 @@ function habitKreise() {
   for (const h of sortiert) {
     const knopf = hakenKnopf("habit-kreis", "habit:" + h.id);
     const kreis = baue("span", "kreis");
-    kreis.append(habitBild(h.name));
+    kreis.append(habitBild(h.name), baue("span", "kreis-halb", "½"));
     knopf.append(kreis, baue("span", "kreis-name" + (langesWort(h.name, 10) ? " lang" : ""), h.name));
     reihe.append(knopf);
   }
@@ -621,10 +628,10 @@ function zeigeTageslauf() {
   merkeTodoTag();
   const seite = document.getElementById("heute");
   seite.classList.remove("weich");
-  seite.dataset.zeit = heuteZeit();
-  if (document.documentElement.classList.contains("heute-dunkel")) setzeStatusleiste(HIMMEL[heuteZeit()]);
+  setzeTageszeit();
   document.getElementById("heute-datum").textContent = new Date(heuteTag() + "T00:00")
     .toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  zeigeWetter();
   zeigeSzene(false);
   zeigeZeitWahl();
   zeigeTagInhalt(false);

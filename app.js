@@ -2247,6 +2247,7 @@ function zeigeEinstellungen() {
   zeigeAppVersion();
   zeigeAutoStatus();
   zeigeBackupStand();
+  document.getElementById("backup-erinnerung").textContent = backupErinnerung();
 
   // Bereiche
   const reiterListe = document.getElementById("einstellungen-reiter");
@@ -2571,72 +2572,6 @@ function zeichneRollen() {
 
 // ===== Startseite „Heute“ =====
 
-// Adressen, mit denen das iPhone eine andere App öffnet (nur ein Sprung, ohne Daten)
-const KALENDER_APP = "googlecalendar://";
-const GMAIL_APP = "googlegmail://";
-
-// Eine Karte auf „Heute“ mit einer oder mehreren Zeilen
-function heuteKarte(zeilen) {
-  const karte = document.createElement("div");
-  karte.className = "heute-karte";
-  karte.append(...zeilen);
-  return karte;
-}
-
-// Eine Zeile: links das Piktogramm, in der Mitte der Text, rechts Wert und Status.
-// Angaben (außer bild und name darf alles fehlen):
-//   label = kleine Zeile darüber, unter = kleine Zeilen darunter, wert = Text rechts
-//   fertig = true (Haken) oder false (offener Ring)
-//   bereich = Tipp öffnet diesen Reiter, adresse = Tipp öffnet eine andere App,
-//   antippen = Funktion, die beim Tipp läuft
-// Rechts: Ring = offen, Kreis mit Haken = erledigt.
-function heuteZeile(angaben) {
-  const zeile = document.createElement(angaben.adresse ? "a" : angaben.bereich || angaben.antippen ? "button" : "div");
-  zeile.className = "heute-zeile";
-
-  const mitte = document.createElement("span");
-  mitte.className = "zeile-text";
-  const teile = [[angaben.label, "zeile-klein"], [angaben.name, "zeile-name"]];
-  for (const unter of angaben.unter || []) teile.push([unter, "zeile-klein"]);
-  for (const [text, klasse] of teile) {
-    if (!text) continue;
-    const stueck = document.createElement("span");
-    stueck.className = klasse;
-    stueck.textContent = text;
-    mitte.append(stueck);
-  }
-  zeile.append(symbol(angaben.bild), mitte);
-
-  if (angaben.wert) {
-    const wert = document.createElement("span");
-    wert.className = "zeile-wert";
-    wert.textContent = angaben.wert;
-    zeile.append(wert);
-  }
-  if (angaben.fertig !== undefined) {
-    zeile.classList.toggle("fertig", angaben.fertig);
-    const status = document.createElement("span");
-    status.className = "status";
-    status.setAttribute("role", "img");
-    status.setAttribute("aria-label", angaben.fertig ? "erledigt" : "offen");
-    if (angaben.fertig) status.append(symbol("haken"));
-    zeile.append(status);
-  }
-  if (angaben.adresse) {
-    zeile.href = angaben.adresse;
-    const pfeil = symbol("extern");
-    pfeil.classList.add("zeile-pfeil");
-    zeile.append(pfeil);
-  }
-  if (angaben.bereich) {
-    zeile.addEventListener("click", function () {
-      zeigeBereich(angaben.bereich);
-    });
-  }
-  if (angaben.antippen) zeile.addEventListener("click", angaben.antippen);
-  return zeile;
-}
-
 // --- Hilfen für Wochen ---
 
 // Wochentag als Zahl: Montag = 0 … Sonntag = 6
@@ -2701,46 +2636,6 @@ function sportStand(montag, bis) {
     return { id: ziel.id, name: ziel.name, soll: ziel.soll, ist: zaehleHabit(ziel.id, montag, bis) };
   });
 }
-
-function tageText(anzahl) {
-  return anzahl + (anzahl === 1 ? " Tag" : " Tage") + " übrig";
-}
-
-// Zeile „Diese Woche“. ohneKraft: Kraft steht dann schon in der Gym-Zeile.
-function sportZeile(ohneKraft) {
-  const stand = sportStand(montagVon(heute()), heute()).filter(function (z) {
-    return !(ohneKraft && z.id === "krafttraining");
-  });
-  if (stand.length === 0) return null;
-  const tageUebrig = 7 - wochentag(heute()); // heute mitgezählt, bis Sonntag
-
-  const unter = [];
-  // Gelaufene Kilometer dieser Woche laut Strava (aus dem neuesten Mail-Code)
-  const code = neuesterAppCode();
-  if (code && code.strava) {
-    const km = code.strava
-      .filter(function (e) { return e.typ === "laufen" && e.datum >= montagVon(heute()); })
-      .reduce(function (summe, e) { return summe + (e.km || 0); }, 0);
-    if (km > 0) unter.push(deutscheZahl(Math.round(km * 10) / 10) + " km gelaufen (Strava)");
-  }
-  for (const z of stand) {
-    const offen = z.soll - z.ist;
-    if (offen > 0 && offen >= tageUebrig) {
-      unter.push("Wird knapp: noch " + offen + "× " + z.name + ", " + tageText(tageUebrig));
-    }
-  }
-
-  const geschafft = stand.every(function (z) { return z.ist >= z.soll; });
-  return heuteZeile({
-    bild: "laufen",
-    label: "Diese Woche",
-    name: stand.map(function (z) { return z.name + " " + z.ist + "/" + z.soll; }).join(" · "),
-    unter: unter,
-    fertig: geschafft ? true : undefined,
-    bereich: "habits"
-  });
-}
-
 
 // --- Schlafenszeit ---
 // Licht aus = Wecker − 8 Stunden, auf 15 Minuten gerundet. Steht abends auf „Heute“ (heute.js).
@@ -2859,17 +2754,7 @@ function kurzesDatum(datum) {
 
 function wetterText(wetter) {
   if (!wetter) return "";
-  return wetter.ort + ": " + wetter.min + "–" + wetter.max + " °C · Regen " + wetter.regen + " %";
-}
-
-function terminZeilen(termine) {
-  return (termine || []).map(function (t) {
-    const zeit = t.start ? t.start + (t.ende ? "–" + t.ende : "") + " " : "Ganztägig: ";
-    let warnung = "";
-    if (t.ueberschneidung) warnung = "Achtung: Überschneidung – ";
-    else if (t.knapp) warnung = "Knapp (unter 15 min bis zum nächsten): ";
-    return warnung + zeit + t.titel;
-  });
+  return wetter.ort + " " + wetter.min + "–" + wetter.max + " °C, Regen " + wetter.regen + " %";
 }
 
 // Der Mail-Code, der von heute handelt: die Morgen-Mail von heute, sonst die Abend-Mail von gestern
@@ -2888,82 +2773,6 @@ function neuesterMailCode() {
   });
   aktuell.sort(function (a, b) { return a.erstellt < b.erstellt ? 1 : -1; });
   return aktuell[0] || null;
-}
-
-// Nächster Termin (Tipp öffnet den Kalender), darunter Wichtiges und Geburtstage
-function terminKarte() {
-  const code = codeFuerHeute();
-  if (!code) {
-    return heuteKarte([heuteZeile({
-      bild: "kalender", name: "Kalender öffnen", unter: ["Heute noch nichts aus der Mail"],
-      adresse: KALENDER_APP
-    })]);
-  }
-
-  // Was noch nicht vorbei ist; Ganztägiges ohne Uhrzeit kommt nach den Terminen mit Uhrzeit
-  const jetzt = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  const offen = (code.termine || [])
-    .filter(function (t) { return !t.start || (t.ende || t.start) >= jetzt; })
-    .sort(function (a, b) { return (a.start || "99").localeCompare(b.start || "99"); });
-
-  const unter = [];
-  if (offen[0] && offen[0].ueberschneidung) unter.push("Achtung: Überschneidung");
-  else if (offen[0] && offen[0].knapp) unter.push("Knapp: unter 15 min bis zum nächsten");
-  if (offen.length > 1) unter.push("danach " + (offen.length - 1) + (offen.length === 2 ? " weiterer" : " weitere"));
-
-  const zeilen = [heuteZeile({
-    bild: "kalender",
-    label: "Nächster Termin · Stand " + (code.art === "abend" ? "gestern Abend" : code.erstellt.slice(11, 16)),
-    name: offen[0]
-      ? (offen[0].start || "Ganztägig:") + " " + offen[0].titel
-      : "Keine Termine mehr heute",
-    unter: unter,
-    adresse: KALENDER_APP
-  })];
-  for (const w of code.wichtig || []) {
-    zeilen.push(heuteZeile({ bild: "warnung", label: "Wichtig", name: w }));
-  }
-  for (const g of code.geburtstage || []) {
-    zeilen.push(heuteZeile({ bild: "geschenk", label: "Geburtstag " + kurzesDatum(g.datum), name: g.name }));
-  }
-  return heuteKarte(zeilen);
-}
-
-// Wem du antworten solltest (Tipp öffnet Gmail)
-function mailKarte() {
-  const code = neuesterMailCode();
-  const mails = (code && code.antwortMails) || [];
-  let name = "Gmail öffnen";
-  if (code) name = mails.length === 0 ? "Keine Mail offen"
-    : mails.length === 1 ? "1 Mail beantworten" : mails.length + " Mails beantworten";
-  return heuteKarte([heuteZeile({
-    bild: "brief",
-    name: name,
-    unter: mails.map(function (m) { return m.von + " – " + m.betreff; }),
-    adresse: GMAIL_APP
-  })]);
-}
-
-// Abends: was morgen ansteht (Abend-Code, der sich auf morgen bezieht)
-function mailMorgenKarte() {
-  const code = laden("mail-daten", {}).abend;
-  if (!code || code.fuer !== verschiebeTag(heute(), 1)) return null;
-
-  const zeilen = terminZeilen(code.termine);
-  for (const g of code.geburtstage || []) {
-    zeilen.push("Geburtstag: " + g.name + " – Nachricht oder Geschenk bereit?");
-  }
-  for (const v of code.vorbereiten || []) {
-    zeilen.push("Heute Abend vorbereiten: " + v);
-  }
-  if (zeilen.length === 0) zeilen.push("Keine Termine morgen");
-
-  return heuteKarte([heuteZeile({
-    bild: "kalender",
-    label: "Morgen laut Mail · Stand " + code.erstellt.slice(11, 16),
-    name: wetterText(code.wetter) || "Morgen",
-    unter: zeilen
-  })]);
 }
 
 // Alles rund um den Reiter „Body“ steht in body.js.
@@ -3199,40 +3008,10 @@ document.getElementById("mailcode-uebernehmen").addEventListener("click", functi
 
 // --- Startseite zusammenbauen ---
 
-// Oben der Tageslauf mit dem Wochenbild (heute.js), ganz unten die Karten
+// Oben der Tageslauf mit dem Wochenbild (heute.js), darunter „Auf einen Blick“ (infos.js)
 function zeigeHeute() {
   zeigeTageslauf();
-  zeigeHeuteMehr();
-}
-
-// Die Karten unter dem Wochenbild: Backup, Termine, Mails, Sport, Körperdaten
-function zeigeHeuteMehr() {
-  const kaesten = document.getElementById("heute-kaesten");
-  kaesten.innerHTML = "";
-
-  const backup = backupZeile();
-  if (backup) kaesten.append(heuteKarte([backup]));
-
-  // 1. Wetter und nächster Termin, dann offene Mails
-  if (kastenAn("mail")) {
-    const code = codeFuerHeute();
-    if (code && code.wetter) {
-      kaesten.append(heuteKarte([heuteZeile({ bild: "sonne", label: "Wetter", name: wetterText(code.wetter) })]));
-    }
-    kaesten.append(terminKarte(), mailKarte());
-  }
-
-  // 2. Sport diese Woche (Gym steht schon oben, falls es dort gezeigt wird)
-  const sport = kastenAn("sport") ? sportZeile(kastenAn("training")) : null;
-  if (sport) kaesten.append(heuteKarte([sport]));
-
-  // 3. Körperdaten von der Garmin-Uhr
-  const koerper = koerperKasten();
-  if (koerper && kastenAn("koerper")) kaesten.append(koerper);
-
-  // 4. Abends: was morgen ansteht
-  const morgen = mailMorgenKarte();
-  if (morgen && kastenAn("mail")) kaesten.append(morgen);
+  zeigeInfos();
 }
 
 
@@ -3291,22 +3070,14 @@ function zeigeBackupStand() {
   document.getElementById("backup-stand").textContent = text;
 }
 
-// Zeile auf „Heute“: nach 14 Tagen ohne Backup (oder wenn es noch nie eines gab,
-// obwohl schon eine Woche Einträge da ist). Ein Tipp speichert gleich.
-function backupZeile() {
+// Erinnerung im Menü der Einstellungen (neben „Daten“): nach 14 Tagen ohne Backup, oder wenn es
+// noch nie eines gab, obwohl schon eine Woche Einträge da ist. Sonst leer.
+function backupErinnerung() {
   const tage = tageSeitBackup();
   const eintraege = Math.max(Object.keys(laden("habits-tage", {})).length,
     Object.keys(laden("tagebuch", {})).length);
-  if (tage === null ? eintraege < 7 : tage < 14) return null;
-  return heuteZeile({
-    bild: "daten",
-    label: "Daten sichern",
-    name: tage === null ? "Noch kein Backup vermerkt" : "Letztes Backup " + vorTagen(tage),
-    unter: ["Tippen und in „Dateien“ speichern"],
-    antippen: function () {
-      document.getElementById("backup-speichern").click();
-    }
-  });
+  if (tage === null) return eintraege < 7 ? "" : "Noch kein Backup";
+  return tage < 14 ? "" : "Backup " + vorTagen(tage);
 }
 
 // Packt alle Einträge in ein Objekt: { app, format, erstellt, daten: { schluessel: wert } }
@@ -3410,7 +3181,7 @@ document.getElementById("backup-datei").addEventListener("change", function (ere
 
 // ===== App-Version und Aktualisieren =====
 // Bei jeder Änderung die Nummer hier UND in service-worker.js (LAGER) erhöhen.
-const APP_VERSION = "v65";
+const APP_VERSION = "v66";
 
 // Zeigt die laufende Version und – wenn du online bist – die neueste im Netz.
 // Während der Abfrage steht ein Platzhalter da (bewegung.js).
@@ -3515,12 +3286,7 @@ function zeigeBereich(name) {
     .classList.toggle("versteckt", !einstellungen && name !== "heute");
   rolleEinstellungen(einstellungen);
 
-  // „Heute“ hat eine eigene Gestalt: randlos und immer dunkel (style.css). Liegen die Einstellungen
-  // darüber, bleibt die Seite dahinter so, aber Leiste und Statusleiste folgen wieder dem Handy.
-  const wurzel = document.documentElement;
-  wurzel.classList.toggle("heute-seite", einstellungen || name === "heute");
-  wurzel.classList.toggle("heute-dunkel", name === "heute");
-  setzeStatusleiste(name === "heute" ? HIMMEL[heuteZeit()] : null);
+  setzeTageszeit();   // Himmelsfarbe oben, in allen Reitern gleich (heute.js)
 
   // 3. Den passenden Knopf unten hervorheben
   for (const knopf of document.querySelectorAll("nav button")) {

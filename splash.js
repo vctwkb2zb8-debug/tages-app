@@ -1,9 +1,9 @@
 // ===== Startanimation (Splash) =====
 // Läuft nur beim Kaltstart (App war zuvor geschlossen), nicht nach „App aktualisieren“ (Neuladen).
 // Das Bild steht schon im HTML (Block #splash), damit vom ersten Moment an etwas zu sehen ist; diese
-// Datei bewegt es nur. Ablauf: Kreis → „d“ → „daily“ → zurück zum Kreis → Blinzeln → Aufstieg:
-// der Kreis wandert (als kleines Zeichen) zur Überschrift, bleibt 1 s stehen, federt kurz ein, fährt nach
-// oben hinaus, danach blendet die Überschrift (z. B. „Heute“) langsam ein.
+// Datei bewegt es nur. Ablauf: Kreis → „d“ → „daily“ → zurück zum Kreis → Blinzeln → Flug in die Sonne:
+// der Hintergrund gibt „Heute“ frei, der Kreis fliegt zur Sonne (morgens hinter den Hügeln, mittags oben,
+// abends ist es der Mond), legt sich genau auf ihren Rand und geht in ihr auf. Danach erscheint die Überschrift.
 // Ist die App nach dem Blinzeln noch nicht fertig, dreht sich der Kreis als Ladeanzeige weiter, bis
 // beendeSplash() gerufen wird (das macht das Ende von app.js). Tippen überspringt alles.
 //
@@ -21,23 +21,25 @@
   const LADE_START = 1900;           // erst jetzt beginnt (falls nötig) die Drehung als Ladeanzeige
   const DREHUNG = 720;               // eine Umdrehung
   const ZYKLUS = DREHUNG + 230;      // Umdrehung + kurze Pause im Stand
-  const AUSBLENDEN = 150;            // ms in echter Zeit (nur wenn es keine Überschrift zum Hinwandern gibt)
+  const AUSBLENDEN = 150;            // ms in echter Zeit (nur wenn keine Sonne zu sehen ist)
   const AUSBLENDEN_TIPP = 120;
 
-  // Aufstieg (ms ab dem Moment, in dem das Zeichen wieder als Kreis steht und die App bereit ist)
-  const HINTERGRUND = [200, 800];    // der Hintergrund blendet aus: die App darunter wird sichtbar
-  const FEDER = { zeta: 0.78, omega: 2 * Math.PI / 0.8 };   // Wanderung zur Überschrift: kommt mit ganz leichtem Nachschwingen an
-  const EINFEDERN = [1800, 1980];    // nach ~1 s Stehen kurz nach unten ducken …
-  const ABFAHRT = [1980, 2500];      // … und nach oben hinausschießen
-  const TITEL_EIN = [2500, 3300];    // danach blendet die Überschrift langsam ein
-  const ZIEL_GROESSE = 40;           // so groß (px) ist der Kreis, wenn er an der Überschrift steht
-  const DUCKEN = 9;                  // px, die das Zeichen vor der Abfahrt nach unten federt
+  // Flug in die Sonne (ms ab dem Moment, in dem das Zeichen wieder als Kreis steht und die App bereit ist)
+  const HINTERGRUND = [100, 700];    // der Hintergrund blendet aus: die Landschaft darunter wird sichtbar
+  const FEDER = { zeta: 0.86, omega: 2 * Math.PI / 0.95 };   // Flug: kommt mit kaum merklichem Nachschwingen an
+  const AUGE_REIN = [850, 1250];     // der Punkt gleitet in die Mitte und verschwindet …
+  const AUFGEHEN = [1000, 1450];     // … und der Ring löst sich in der Sonne auf
+  const PULS = [1000, 1700];         // die Sonne wird dabei kurz ein wenig größer
+  const TITEL_EIN = [1300, 2000];    // danach erscheint die Überschrift
+  const RING = 82.5;                 // Durchmesser des Kreises in Einheiten der Zeichnung (mit Strichstärke)
+  const RING_LINKS = 1.875;          // so weit links von der Mitte der Zeichnung sitzt der Kreis
 
   // Breite jedes Buchstabens bis zum nächsten (a, i, l, y), passend zu den Pfaden im HTML
   // Die Buchstaben nach dem „d“ sind ein klein wenig kleiner als das „d“ (BUCHSTABEN_MASS), die Breiten schrumpfen mit
   const BUCHSTABEN_MASS = 0.94;
   const BREITEN = [52, 14.5, 14.5, 47].map(function (w) { return w * BUCHSTABEN_MASS; });
 
+  const buehne = overlay.querySelector("#splash-buehne");
   const svg = overlay.querySelector("svg");
   const zeichen = overlay.querySelector("#splash-zeichen");
   const strich = overlay.querySelector("#splash-strich");
@@ -167,38 +169,62 @@
     return 1 - Math.exp(-z * w * x) * (Math.cos(wd * x) + (z * w / wd) * Math.sin(wd * x));
   }
 
-  // Wohin wandert das Zeichen? Zur Überschrift des gerade sichtbaren Bereichs (bei „Heute“ also „Heute“).
-  // Gibt null zurück, wenn es keine sichtbare Überschrift gibt: dann wird einfach ausgeblendet.
-  function bereiteAufstieg() {
-    const titel = document.querySelector("section:not(.versteckt):not(#einstellungen) h2");
-    if (!titel) return null;
-    const r = titel.getBoundingClientRect(), o = overlay.getBoundingClientRect(), b = svg.getBoundingClientRect();
-    if (!r.height || r.bottom < 0 || r.top > o.height) return null;
-    const mitteX = o.left + o.width / 2, mitteY = o.top + o.height / 2;
+  // Wo steht die Sonne gerade? Gibt null zurück, wenn keine zu sehen ist: dann wird einfach ausgeblendet.
+  function bereiteFlug() {
+    const bereich = document.querySelector("section:not(.versteckt):not(#einstellungen)");
+    const sonne = bereich && bereich.querySelector(".szene-scheibe");
+    if (!sonne) return null;
+    const r = sonne.getBoundingClientRect(), o = overlay.getBoundingClientRect(), b = svg.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > o.height) return null;
     const einheit = b.width / 300;   // so viele px ist eine Einheit der Zeichnung groß
+    const ziel = r.width / (RING * einheit);   // am Ende ist der Ring genau so groß wie die Sonne
+
+    // Die Linie des hinteren Hügels in Bildschirm-Pixeln: dahinter verschwindet der Ring wie die Sonne
+    const huegel = bereich.querySelector(".huegel"), h = huegel.ownerSVGElement.getBoundingClientRect();
+    const zahlen = huegel.getAttribute("d").split("L")[0].match(/-?[\d.]+/g).map(Number);
     return {
-      titel: titel.closest("#szene-inhalt") || titel,   // auf „Heute“ erscheinen Überschrift und Knopf gemeinsam
-      dx: r.left + r.width / 2 - mitteX,
-      dy: r.top + r.height / 2 - mitteY,
-      ziel: ZIEL_GROESSE / (82 * einheit),   // der Kreis ist ~82 Einheiten groß
-      oben: -40 - mitteY                      // so weit nach oben, dass er ganz draußen ist
+      titel: bereich.querySelector("#szene-inhalt") || bereich.querySelector("h2"),
+      sonne: sonne,
+      dx: r.left + r.width / 2 - (o.left + o.width / 2) + RING_LINKS * einheit * ziel,
+      dy: r.top + r.height / 2 - (o.top + o.height / 2),
+      ziel: ziel,
+      linie: zahlen.map(function (z, i) { return i % 2 ? h.top + z * h.height / 130 : h.left + z * h.width / 390; }),
+      breite: o.width, hoehe: o.height
     };
   }
 
-  // Ein Bild des Aufstiegs, s = ms seit dem Start des Aufstiegs. Gibt true zurück, wenn alles fertig ist.
-  function steige(s, a) {
+  // Ein Bild des Flugs, s = ms seit dem Start. Gibt true zurück, wenn alles fertig ist.
+  function fliege(s, a) {
     overlay.style.setProperty("--splash-hg", String(1 - glatt(phase(s, HINTERGRUND[0], HINTERGRUND[1]))));
-    const an = feder(s / 1000);   // 0 → 1 (mit leichtem Überschwingen)
-    const duck = sanft(phase(s, EINFEDERN[0], EINFEDERN[1]));
-    const fahrt = Math.pow(phase(s, ABFAHRT[0], ABFAHRT[1]), 2.2);   // langsam los, dann immer schneller
-    const unten = a.dy + DUCKEN * duck;
-    const x = a.dx * an;
-    const y = mische(a.dy * an, unten, duck) + (a.oben - unten) * fahrt;
-    const massstab = mische(1, a.ziel, an) * (1 - 0.07 * duck * (1 - fahrt));
-    svg.style.transform = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + massstab.toFixed(4) + ")";
+    const an = feder(s / 1000);   // 0 → 1
+    svg.style.transform = "translate(" + (a.dx * an).toFixed(2) + "px," + (a.dy * an).toFixed(2) + "px) scale(" +
+      mische(1, a.ziel, an).toFixed(4) + ")";
+
+    // Die Hügellinie kommt von unten mit hoch und liegt bei der Ankunft genau auf dem Hügel
+    const tiefer = a.hoehe * Math.max(0, 1 - an);
+    const p = a.linie.map(function (z, i) { return (i % 2 ? z + tiefer : z).toFixed(1); });
+    buehne.style.clipPath = 'path("M' + p.slice(0, 2).join(" ") + " C" + p.slice(2).join(" ") +
+      " L" + (a.breite + 50) + " -500 L-50 -500 Z" + '")';
+
+    const rein = glatt(phase(s, AUGE_REIN[0], AUGE_REIN[1]));
+    setze(auge, "cx", mische(94, 60, rein));
+    setze(auge, "cy", mische(24, 60, rein));
+    setze(auge, "rx", 11 * (1 - rein));
+    setze(auge, "ry", 11 * (1 - rein));
+    svg.style.opacity = String(1 - glatt(phase(s, AUFGEHEN[0], AUFGEHEN[1])));
+    const puls = Math.sin(Math.PI * glatt(phase(s, PULS[0], PULS[1])));
+    a.sonne.style.transform = "var(--scheibe-ort) scale(" + (1 + 0.07 * puls).toFixed(4) + ")";
+
     a.titel.style.opacity = String(glatt(phase(s, TITEL_EIN[0], TITEL_EIN[1])));
-    if (s >= ABFAHRT[1]) overlay.style.display = "none";   // das Zeichen ist draußen; die Überschrift blendet noch ein
+    if (s >= AUFGEHEN[1]) overlay.style.display = "none";
     return s >= TITEL_EIN[1];
+  }
+
+  // Alles, was der Flug verstellt hat, wieder freigeben (am Ende oder beim Überspringen)
+  function raeumeFlugAuf(a) {
+    a.titel.style.opacity = "";
+    a.sonne.style.transform = "";
+    svg.style.willChange = "";
   }
 
   let bild = 0, durchlauf = 0, gestartet = false, fertig = false, ueberspringen = false;
@@ -214,20 +240,20 @@
     cancelAnimationFrame(bild);
     overlay.style.display = ""; overlay.style.opacity = "1";
     overlay.style.setProperty("--splash-hg", "1");
-    svg.style.transform = ""; svg.style.willChange = "";
+    svg.style.transform = ""; svg.style.opacity = ""; svg.style.willChange = ""; buehne.style.clipPath = "";
     letztesM = -1;
     for (const el of overlay.querySelectorAll("*")) el.splashWerte = null;
     zeichne(0);
     // Absichtlich auch bei „Bewegung reduzieren“ (Lars' iPhone hat das an und wollte die Animation sehen):
     // sie ist kurz und ohne große Wege. Wer sie dort ruhig will: hier prefers-reduced-motion abfragen.
-    let start = null, ausblendenAb = null, aufstiegAb = null, aufstieg = null;   // start = erstes Bild, nicht der Skriptstart: das App-Laden blockiert ja kurz
+    let start = null, ausblendenAb = null, flugAb = null, flug = null;   // start = erstes Bild, nicht der Skriptstart: das App-Laden blockiert ja kurz
 
     function schritt(jetzt) {
       if (dieserLauf !== durchlauf) return;
       if (start === null) start = jetzt;
       const t = jetzt - start, a = t * TEMPO;
 
-      if (ausblendenAb === null && aufstiegAb === null) {
+      if (ausblendenAb === null && flugAb === null) {
         if (ueberspringen) {
           ausblendenAb = t;
         } else {
@@ -237,11 +263,11 @@
             const imStand = (a >= BLINZELN_ENDE && a < LADE_START) ||   // noch vor dem Drehen
               (l >= DREHUNG && (l % ZYKLUS >= DREHUNG || l % ZYKLUS < 35));   // Drehung zu Ende, im Stand
             if (imStand) {
-              aufstieg = bereiteAufstieg();
-              if (aufstieg) {
-                aufstiegAb = t;
-                aufstieg.titel.style.opacity = "0";   // die Überschrift wartet, bis das Zeichen oben vorbei ist
-                svg.style.willChange = "transform";
+              flug = bereiteFlug();
+              if (flug) {
+                flugAb = t;
+                flug.titel.style.opacity = "0";   // die Überschrift wartet, bis das Zeichen in der Sonne ist
+                svg.style.willChange = "transform, opacity";
               } else {
                 ausblendenAb = t;
               }
@@ -249,13 +275,12 @@
           }
         }
       }
-      if (aufstiegAb !== null && ausblendenAb === null) {
+      if (flugAb !== null && ausblendenAb === null) {
         if (ueberspringen) {
           ausblendenAb = t;   // Tippen: alles sofort beenden, Überschrift gleich zeigen
-          aufstieg.titel.style.opacity = "";
-        } else if (steige((t - aufstiegAb) * TEMPO, aufstieg)) {
-          aufstieg.titel.style.opacity = "";
-          svg.style.willChange = "";
+          raeumeFlugAuf(flug);
+        } else if (fliege((t - flugAb) * TEMPO, flug)) {
+          raeumeFlugAuf(flug);
           return;
         }
       }

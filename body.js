@@ -1,4 +1,4 @@
-// ===== Reiter „Body“ und der Body-Kasten auf „Heute“ =====
+// ===== Reiter „Body“ (die Kurzfassung auf „Heute“ steht in infos.js) =====
 // Lädt VOR app.js. Benutzt symbole.js für die Piktogramme und ein paar Helfer aus app.js
 // (laden, heute, verschiebeTag …), die erst beim Aufrufen gebraucht werden.
 
@@ -44,23 +44,6 @@ function neuesteKoerperdaten() {
   const neuester = bloecke[0];
   if (!neuester || neuester.koerper.datum < verschiebeTag(heute(), -1)) return null;
   return neuester;
-}
-
-// Schmaler Kasten auf „Heute“: Ampel und ein Satz. Ein Tipp öffnet den Reiter „Body“.
-function koerperKasten() {
-  const neueste = neuesteKoerperdaten();
-  if (!neueste) return null;
-  const k = neueste.koerper;
-  const stand = k.datum === heute() ? "Stand " + neueste.erstellt.slice(11, 16) : "von gestern";
-  const kasten = heuteKarte([heuteZeile({
-    bild: ampelSymbol(k),
-    label: "Body · " + stand,
-    name: k.fazit || "",
-    unter: (k.hinweise || []).slice(0, 2),
-    bereich: "body"
-  })]);
-  kasten.classList.add("ampel-" + (k.ampel || "keine"));
-  return kasten;
 }
 
 // ===== Reiter „Body“: Körperdaten mit Verlauf =====
