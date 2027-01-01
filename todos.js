@@ -13,25 +13,7 @@ function ladeTodos() {
 
 function speichereTodos(liste) {
   speichern("todo-liste", liste);
-}
-
-// Zählt die To-dos: wie viele es gibt und wie viele davon erledigt sind, z. B. { erledigt: 2, gesamt: 5 }.
-// Daraus macht todoZeile() die Zeile „To-dos 2 von 5“ auf der Startseite.
-function todoStand() {
-  const liste = ladeTodos();
-  const erledigt = liste.filter(function (t) { return t.erledigt; }).length;   // filter behält nur die erledigten
-  return { erledigt: erledigt, gesamt: liste.length };
-}
-
-// Die Zeile für „Heute“: „To-dos 2 von 5“. Bei leerer Liste gibt es keine Zeile.
-function todoZeile() {
-  const stand = todoStand();
-  if (stand.gesamt === 0) return null;
-  return heuteZeile({
-    bild: "liste", name: "To-dos",
-    wert: stand.erledigt + " von " + stand.gesamt,
-    fertig: stand.erledigt === stand.gesamt, bereich: "todos"
-  });
+  merkeTodoTag();   // fürs Wochenbild auf „Heute“: waren heute alle erledigt? (heute.js)
 }
 
 // Offene zuerst, Erledigte darunter (die gespeicherte Reihenfolge der Offenen bleibt)

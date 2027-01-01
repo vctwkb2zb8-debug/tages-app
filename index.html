@@ -57,40 +57,52 @@
   </div>
   <script>try { if (sessionStorage.getItem("splash-gezeigt")) document.getElementById("splash").style.display = "none"; } catch (e) {}</script>
 
-  <!-- Ein Knopf für beides: Zahnrad öffnet die Einstellungen, dann wird es zum Haken („Fertig“).
+  <!-- Ein Knopf für beides: Der Regler öffnet die Einstellungen, dann wird er zum Haken („Fertig“).
        Er steht außerhalb der Bereiche, damit er beim Ausrollen oben stehen bleibt. -->
   <button id="einstellungen-knopf" class="symbolknopf" title="Einstellungen" aria-label="Einstellungen">
-    <svg class="zahnrad" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    <svg class="zahnrad" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
     <svg class="haken" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
   </button>
 
-  <section id="heute">
-    <div class="kopfzeile">
-      <h2>Heute</h2>
-    </div>
-    <p id="heute-datum"></p>
-
-    <!-- App-Code aus der Morgen-/Abend-Mail übernehmen (bleibt nur auf diesem Gerät) -->
-    <button id="mailcode-knopf" class="nebenknopf plus-knopf">Aus Mail einfügen</button>
-    <p id="mailcode-meldung" class="hinweis"></p>
-    <div id="mailcode-feld" class="versteckt">
-      <p class="hinweis">Kopiere den App-Code aus der Mail (beginnt mit TAGESAPP1.) und füge ihn hier ein:</p>
-      <textarea id="mailcode-text" rows="3"></textarea>
-      <button id="mailcode-uebernehmen">Übernehmen</button>
-    </div>
-    <!-- Die Kästen füllt app.js automatisch -->
-    <div id="heute-kaesten"></div>
-
-    <!-- Wochenrückblick: aufklappbar, sonntags automatisch offen -->
-    <details id="wochenrueckblick">
-      <summary>Wochenrückblick</summary>
-      <div class="tagesleiste">
-        <button id="woche-zurueck" title="Vorherige Woche">‹</button>
-        <span id="woche-anzeige"></span>
-        <button id="woche-vor" title="Nächste Woche">›</button>
+  <!-- „Heute“ füllt heute.js: oben der Tageslauf (Szene, Umschalter, Inhalt zur Tageszeit, Gym-Woche),
+       darunter das Wochenbild, ganz unten die Karten aus app.js. data-zeit = morgen, tag oder abend (Farben) -->
+  <section id="heute" data-zeit="morgen">
+    <div id="szene">
+      <div class="szene-bild" aria-hidden="true">
+        <div class="szene-mitte"><div class="szene-scheibe"></div></div>
+        <svg viewBox="0 0 390 130" preserveAspectRatio="none">
+          <path class="huegel" d="M0 62 C50 30 92 26 140 50 C190 76 232 20 286 22 C330 24 360 46 390 40 L390 130 L0 130 Z"/>
+          <path class="huegel-vorn" d="M0 96 C60 66 118 78 172 92 C236 108 300 62 390 84 L390 130 L0 130 Z"/>
+        </svg>
       </div>
-      <div id="wochenrueckblick-inhalt"></div>
-    </details>
+      <div class="szene-mitte szene-text">
+        <p id="heute-datum"></p>
+        <div id="szene-inhalt"></div>
+      </div>
+    </div>
+
+    <div id="heute-raster">
+      <div id="tageslauf">
+        <div id="zeit-wahl" role="group" aria-label="Tageszeit"></div>
+        <div id="tag-inhalt"></div>
+        <div id="gym-woche"></div>
+      </div>
+
+      <div id="wochenbild" role="region" aria-label="Deine Woche"></div>
+
+      <div id="heute-mehr">
+        <!-- App-Code aus der Morgen-/Abend-Mail übernehmen (bleibt nur auf diesem Gerät) -->
+        <button id="mailcode-knopf" class="nebenknopf plus-knopf">Aus Mail einfügen</button>
+        <p id="mailcode-meldung" class="hinweis"></p>
+        <div id="mailcode-feld" class="versteckt">
+          <p class="hinweis">Kopiere den App-Code aus der Mail (beginnt mit TAGESAPP1.) und füge ihn hier ein:</p>
+          <textarea id="mailcode-text" rows="3"></textarea>
+          <button id="mailcode-uebernehmen">Übernehmen</button>
+        </div>
+        <!-- Die Karten füllt app.js automatisch -->
+        <div id="heute-kaesten"></div>
+      </div>
+    </div>
   </section>
 
   <section id="habits">
@@ -456,6 +468,7 @@
   <script src="symbole.js"></script>
   <script src="body.js"></script>
   <script src="todos.js"></script>
+  <script src="heute.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

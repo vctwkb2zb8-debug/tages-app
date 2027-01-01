@@ -177,7 +177,7 @@
     const mitteX = o.left + o.width / 2, mitteY = o.top + o.height / 2;
     const einheit = b.width / 300;   // so viele px ist eine Einheit der Zeichnung groß
     return {
-      titel: titel,
+      titel: titel.closest("#szene-inhalt") || titel,   // auf „Heute“ erscheinen Überschrift und Knopf gemeinsam
       dx: r.left + r.width / 2 - mitteX,
       dy: r.top + r.height / 2 - mitteY,
       ziel: ZIEL_GROESSE / (82 * einheit),   // der Kreis ist ~82 Einheiten groß
